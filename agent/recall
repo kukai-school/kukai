@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# recall "<query>" [limit=10] — search Kukai's past conversations, journal, and Knowledge Graph.
+set -euo pipefail
+
+query="${1:?usage: recall \"<query>\" [limit=10]}"
+limit="${2:-10}"
+STATE="${KUKAI_STATE_DIR:-$HOME/agent-state}"
+
+python3 - "$STATE" "$query" "$limit" <<'PY'
+import json, os, sys
+
+state, query, limit = sys.argv[1], sys.argv[2].lower(), int(sys.argv[3])
+hits = []
+
+# 1. Search Knowledge Graph
+kg_path = os.path.join(state, "knowledge_graph.json")
+if os.path.exists(kg_path):
+    try:
+        kg = json.load(open(kg_path))
+        for n in kg.get("nodes", []):
+            blob = f"{n.get('title','')} {n.get('summary','')} {n.get('stream_id','')}".lower()
+            if query in blob:
+                hits.append(f"[ATLAS:{n.get('status')}] ({n.get('stream_id')}) {n.get('title')} — {n.get('summary') or ''}")
+    except Exception:
+        pass
+
+# 2. Search journal.md
+j_path = os.path.join(state, "memory", "journal.md")
+if os.path.exists(j_path):
+    for line in open(j_path):
+        if query in line.lower():
+            hits.append(f"[JOURNAL] {line.strip()}")
+
+# 3. Search log.jsonl turns
+log_path = os.path.join(state, "log.jsonl")
+if os.path.exists(log_path):
+    turn_hits = []
+    for raw in open(log_path):
+        try:
+            e = json.loads(raw)
+        except Exception:
+            continue
+        if e.get("kind") != "turn":
+            continue
+        msg = e.get("message") or ""
+        rep = e.get("reply") or ""
+        if query in msg.lower() or query in rep.lower():
+            ts = (e.get("t") or "")[:16].replace("T", " ")
+            who = e.get("sender") or "?"
+            turn_hits.append(f"[TURN {ts} {who}] {msg[:120]} => {rep[:160]}")
+    hits.extend(turn_hits[-limit:])
+
+if not hits:
+    print(f"No matches for: {query}")
+else:
+    for h in hits[-limit:]:
+        print(h)
+PY

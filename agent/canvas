@@ -4,6 +4,7 @@
 #   canvas html <path.html> --title "<title>"
 #   canvas image <path.png> --title "<title>"
 #   canvas url <https://...> --title "<title>" [--shareable]
+#   canvas video <youtube-url-or-id> [--start <sec>] --title "<title>"
 #   canvas clear
 set -euo pipefail
 
@@ -91,8 +92,54 @@ case "$cmd" in
 		post_event "$payload"
 		echo "canvas url published: $target"
 		;;
+	video)
+		raw="${1:?usage: canvas video <youtube-url-or-id> [--start <sec>] [--title \"...\"]}"
+		shift || true
+		title="Video"
+		start=""
+		while [ $# -gt 0 ]; do
+			case "$1" in
+				--title) title="${2:-Video}"; shift 2 ;;
+				--start) start="${2:-}"; shift 2 ;;
+				*) shift ;;
+			esac
+		done
+		embed_url=$(python3 - "$raw" "$start" <<'PY'
+import re, sys
+from urllib.parse import parse_qs, urlparse
+
+raw, start = sys.argv[1].strip(), sys.argv[2].strip()
+vid = ""
+if re.fullmatch(r"[A-Za-z0-9_-]{11}", raw):
+    vid = raw
+else:
+    u = urlparse(raw)
+    qs = parse_qs(u.query)
+    if "v" in qs:
+        vid = qs["v"][0]
+    elif "youtu.be" in u.netloc:
+        vid = u.path.strip("/").split("/")[0]
+    elif "/embed/" in u.path:
+        vid = u.path.split("/embed/")[1].split("/")[0]
+    elif "/shorts/" in u.path:
+        vid = u.path.split("/shorts/")[1].split("/")[0]
+    if not start and "t" in qs:
+        start = re.sub(r"[^0-9]", "", qs["t"][0])
+if not vid:
+    sys.exit(1)
+url = f"https://www.youtube-nocookie.com/embed/{vid}?rel=0&modestbranding=1"
+if start and start.isdigit():
+    url += f"&start={start}"
+print(url)
+PY
+		) || { echo "could not parse YouTube video URL/ID: $raw" >&2; exit 1; }
+		payload=$(jq -cn --arg title "$title" --arg url "$embed_url" \
+			'{type:"canvas", kind:"video", title:$title, url:$url, shareable:false}')
+		post_event "$payload"
+		echo "canvas video published: $embed_url"
+		;;
 	*)
-		echo "usage: canvas status|html|image|url|clear ..." >&2
+		echo "usage: canvas status|html|image|url|video|clear ..." >&2
 		exit 1
 		;;
 esac

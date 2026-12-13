@@ -32,6 +32,8 @@ import {
 	readPhilosophy,
 	writePhilosophyYaml,
 } from "./philosophy.ts";
+import { compileSessionContext } from "./prompt.ts";
+import { readRecentDigests, runReflectionPass } from "./reflect.ts";
 import { runAgyTurn } from "./runner.ts";
 
 const HOME = process.env.HOME!;
@@ -61,6 +63,7 @@ const GUIDE_TOKEN =
 const LEARNER_TOKEN = process.env.LEARNER_TOKEN ?? process.env.CHILD_TOKEN ?? process.env.TIM_TOKEN ?? "";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? "";
 const MAIN_MODEL = process.env.KUKAI_MODEL ?? process.env.TIMABOT_MODEL ?? "gemini-4-hydrogen-low";
+const REFLECT_MODEL = process.env.KUKAI_REFLECT_MODEL ?? MAIN_MODEL;
 const STT_MODEL = process.env.KUKAI_STT_MODEL ?? process.env.TIMABOT_STT_MODEL ?? "gemini-2.5-flash";
 const TTS_MODEL = process.env.KUKAI_TTS_MODEL ?? process.env.TIMABOT_TTS_MODEL ?? "gemini-2.5-flash-preview-tts";
 const TTS_VOICE = CONFIG.companion.voice;
@@ -118,7 +121,7 @@ const saveSession = () => {
 // ---------- canvas state ----------
 
 type CanvasState = {
-	kind: "empty" | "html" | "image" | "url";
+	kind: "empty" | "html" | "image" | "url" | "video";
 	title: string;
 	url?: string;
 	shareable?: boolean;
@@ -198,14 +201,50 @@ let runningProc: Subprocess | null = null;
 let stopped = false;
 let authOk = true;
 
-function buildNewSessionNote(): string {
-	const parts = [
-		"(Start of a new conversation. Follow agent/AGENT.md: read ~/agent-state/config.json, ~/agent-state/philosophy.yaml, ~/agent-state/nudge_seeds.md, ~/agent-state/knowledge_graph.json, ~/agent-state/memory/MEMORY.md, and the last ~30 lines of ~/agent-state/memory/journal.md before answering, and do not mention that the conversation restarted.)",
-	];
-	if (session.handoff.length > 0) {
-		parts.push("Recent turns before rollover:\n" + session.handoff.join("\n"));
+let turnsSinceReflect = 0;
+let reflectTimer: ReturnType<typeof setTimeout> | null = null;
+let reflecting = false;
+
+function scheduleIdleReflection() {
+	if (reflectTimer) clearTimeout(reflectTimer);
+	if (turnsSinceReflect < 2) return;
+	reflectTimer = setTimeout(() => {
+		void triggerReflection("idle");
+	}, 10 * 60 * 1000);
+}
+
+async function triggerReflection(reason: string): Promise<{ ok: boolean; digest: string; error?: string }> {
+	if (reflecting || busy) return { ok: false, digest: "", error: "busy" };
+	const turns = recentHistory(Math.min(Math.max(turnsSinceReflect, 4), 12));
+	if (turns.length === 0) return { ok: true, digest: "" };
+	reflecting = true;
+	const started = Date.now();
+	try {
+		const res = await runReflectionPass({
+			repoDir: REPO,
+			stateDir: STATE,
+			internalToken: INTERNAL_TOKEN,
+			apiPort: API_PORT,
+			shareUrl: SHARE_URL,
+			model: REFLECT_MODEL,
+			recentTurns: turns,
+		});
+		if (res.ok) turnsSinceReflect = 0;
+		log({ kind: "reflection", reason, ok: res.ok, ms: Date.now() - started, error: res.error });
+		return res;
+	} finally {
+		reflecting = false;
 	}
-	return parts.join("\n") + "\n\n";
+}
+
+function buildNewSessionNote(): string {
+	return compileSessionContext({
+		stateDir: STATE,
+		repoDir: REPO,
+		config: CONFIG,
+		graph: graphStore.get(),
+		handoff: session.handoff,
+	});
 }
 
 function listProjects(): { slug: string; url: string; updated_at: string }[] {
@@ -354,6 +393,8 @@ async function drain() {
 		} else if (isErr) {
 			broadcast({ type: "error", turn_id: item.id, error: errMsg });
 		} else {
+			turnsSinceReflect += 1;
+			scheduleIdleReflection();
 			broadcast({
 				type: "reply",
 				turn_id: item.id,
@@ -782,7 +823,7 @@ Bun.serve({
 			return jsonRes(graphStore.get());
 		}
 
-		// Guide-only endpoints (philosophy, nudge seeds, memory inspection)
+		// Guide-only endpoints (philosophy, nudge seeds, memory, digests, reflection)
 		if (url.pathname === "/api/guide/state" && req.method === "GET") {
 			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
 			const phil = readPhilosophy(STATE, REPO);
@@ -792,8 +833,15 @@ Bun.serve({
 				presets: listPresets(REPO),
 				nudge_seeds: readNudgeSeeds(STATE),
 				memory: existsSync(memoryPath) ? readFileSync(memoryPath, "utf8") : "",
+				digests: readRecentDigests(STATE),
 				guardrails: CONFIG.guardrails,
 			});
+		}
+
+		if (url.pathname === "/api/guide/reflect" && req.method === "POST") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const res = await triggerReflection("manual");
+			return jsonRes(res, res.ok ? 200 : 409);
 		}
 
 		if (url.pathname === "/api/guide/nudge" && req.method === "POST") {

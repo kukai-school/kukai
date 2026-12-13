@@ -456,6 +456,13 @@
         <h4>Learner Memory (MEMORY.md)</h4>
         <pre id="memoryPre"></pre>
       </div>
+      <div>
+        <div class="row" style="justify-content:space-between; margin-top:8px;">
+          <h4 style="margin:0;">Recent Guide Digests</h4>
+          <button id="reflectBtn" style="font-size:12px; padding:4px 10px;">Run Reflection Now</button>
+        </div>
+        <pre id="digestPre" style="margin-top:6px;"></pre>
+      </div>
     </div>
   </div>
 
@@ -658,6 +665,15 @@
           const img = document.createElement("img");
           img.src = c.url + (c.url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token);
           body.append(img);
+          return;
+        }
+        if (c.kind === "video" && c.url) {
+          const iframe = document.createElement("iframe");
+          iframe.src = c.url;
+          iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+          iframe.allowFullscreen = true;
+          iframe.style.background = "#000000";
+          body.append(iframe);
           return;
         }
         if ((c.kind === "html" || c.kind === "url") && c.url) {
@@ -888,6 +904,7 @@
       $("philYaml").value = data.philosophy?.yaml || "";
       $("nudgePre").textContent = data.nudge_seeds || "";
       $("memoryPre").textContent = data.memory || "";
+      $("digestPre").textContent = data.digests || "(No digests yet — runs automatically after sessions or click Run Reflection Now.)";
       $("guideOverlay").style.display = "flex";
     }
 
@@ -1037,6 +1054,17 @@
       });
       $("savePhilBtn").textContent = "Saved!";
       setTimeout(() => ($("savePhilBtn").textContent = "Save Philosophy"), 1400);
+    };
+    $("reflectBtn").onclick = async () => {
+      $("reflectBtn").textContent = "Reflecting...";
+      const res = await api("/api/guide/reflect", { method: "POST" });
+      $("reflectBtn").textContent = res.ok ? "Done!" : "Busy";
+      if (res.ok) {
+        const data = await api("/api/guide/state");
+        $("memoryPre").textContent = data.memory || "";
+        $("digestPre").textContent = data.digests || "";
+      }
+      setTimeout(() => ($("reflectBtn").textContent = "Run Reflection Now"), 1800);
     };
     $("voiceToggleBtn").onclick = () => {
       voiceEnabled = !voiceEnabled;
