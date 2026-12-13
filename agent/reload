@@ -10,15 +10,9 @@ export PATH="$(npm prefix -g 2>/dev/null)/bin:$HOME/.local/bin:$HOME/.bun/bin:/u
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO="${KUKAI_REPO:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 [ -d "$REPO/agent" ] || REPO="$HOME/kukai"
-[ -d "$REPO/agent" ] || REPO="$HOME/timabot"
 AGENT="$REPO/agent"
 STATE="${KUKAI_STATE_DIR:-$HOME/agent-state}"
 SERVICE="${KUKAI_SERVICE:-kukai}"
-if ! systemctl list-unit-files "${SERVICE}.service" 2>/dev/null | grep -q "${SERVICE}.service"; then
-	if systemctl list-unit-files timabot.service 2>/dev/null | grep -q timabot.service; then
-		SERVICE="timabot"
-	fi
-fi
 GOOD="$STATE/last-good-commit"
 LOG="$STATE/reload.log"
 mkdir -p "$STATE"

@@ -2,14 +2,12 @@
 # deploy — from your laptop: put origin/main live on a boxd VM.
 # Usage: DEPLOY_VM=kukai-maya ./agent/deploy
 set -euo pipefail
-VM="${DEPLOY_VM:?set DEPLOY_VM=<boxd-vm-name> (e.g. DEPLOY_VM=timabot-1 ./agent/deploy)}"
-REMOTE_REPO="${KUKAI_REMOTE_REPO:-}"
+VM="${DEPLOY_VM:?set DEPLOY_VM=<boxd-vm-name> (e.g. DEPLOY_VM=kukai-maya ./agent/deploy)}"
+REMOTE_REPO="${KUKAI_REMOTE_REPO:-~/kukai}"
 cd "$(dirname "$0")/.."
 git fetch -q origin
 [ -z "$(git status --porcelain -- agent presets)" ] || { echo "agent/ or presets/ has uncommitted changes: commit and push first" >&2; exit 1; }
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "HEAD is not origin/main: pull/push first" >&2; exit 1; }
 boxd machine exec "$VM" -- bash -lc "
-  REPO=\"${REMOTE_REPO}\"
-  [ -n \"\$REPO\" ] || { [ -d ~/kukai ] && REPO=~/kukai || REPO=~/timabot; }
-  cd \"\$REPO\" && git switch -q main && git pull -q --ff-only && git log -1 --oneline && \"\$REPO/agent/reload\" --now
+  cd ${REMOTE_REPO} && git switch -q main && git pull -q --ff-only && git log -1 --oneline && ${REMOTE_REPO}/agent/reload --now
 "

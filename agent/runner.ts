@@ -34,10 +34,7 @@ export function buildSubprocessEnv(opts: {
 		KUKAI_INTERNAL_TOKEN: opts.internalToken,
 		KUKAI_API_URL: `http://127.0.0.1:${opts.apiPort}`,
 		KUKAI_SHARE_URL: opts.shareUrl,
-		TIMABOT_INTERNAL_TOKEN: opts.internalToken,
-		TIMABOT_API_URL: `http://127.0.0.1:${opts.apiPort}`,
-		TIMABOT_SHARE_URL: opts.shareUrl,
-		...(opts.turnId ? { KUKAI_TURN_ID: opts.turnId, TIMABOT_TURN_ID: opts.turnId } : {}),
+		...(opts.turnId ? { KUKAI_TURN_ID: opts.turnId } : {}),
 	};
 
 	// Never leak user-facing auth tokens or GEMINI_API_KEY into the agy subprocess
@@ -46,9 +43,6 @@ export function buildSubprocessEnv(opts: {
 	delete env.CHILD_TOKEN;
 	delete env.GUARDIAN_TOKEN;
 	delete env.LEARNER_TOKEN;
-	delete env.TIMABOT_API_TOKEN;
-	delete env.GEORGE_TOKEN;
-	delete env.TIM_TOKEN;
 	delete env.GEMINI_API_KEY;
 	delete env.GOOGLE_API_KEY;
 	return env;

@@ -485,9 +485,8 @@
 
   <script>
     const TOKEN_KEY = "kukai_api_token";
-    const LEGACY_TOKEN_KEY = "timabot_api_token";
     const THEME_KEY = "kukai_theme";
-    let token = localStorage.getItem(TOKEN_KEY) || localStorage.getItem(LEGACY_TOKEN_KEY) || "";
+    let token = localStorage.getItem(TOKEN_KEY) || "";
     let companionName = "Kukai";
     let activeTab = "canvas";
     let currentCanvas = { kind: "empty", title: "" };
@@ -496,7 +495,7 @@
     let es = null;
     let streamingEl = null;
     let currentShareUrl = "";
-    let voiceEnabled = (localStorage.getItem("kukai_voice") ?? localStorage.getItem("timabot_voice")) !== "off";
+    let voiceEnabled = localStorage.getItem("kukai_voice") !== "off";
     let mediaRecorder = null;
     let audioChunks = [];
     let currentAudio = null;

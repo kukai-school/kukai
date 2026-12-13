@@ -50,7 +50,7 @@ boxd env set KUKAI_SHARE_URL "https://share.${VM}.boxd.sh" --scope private
 
 ```bash
 boxd machine exec "$VM" -- bash -lc '
-  git clone https://github.com/<owner>/kukai.git ~/kukai
+  git clone https://github.com/kukai-school/kukai.git ~/kukai
   mkdir -p ~/agent-state/memory ~/public
 '
 ```
@@ -75,12 +75,33 @@ curl -s "https://api.${VM}.boxd.sh/health" | jq .
 
 ---
 
-## Step 5: Open on Any Device (Laptop, iPad, iPhone, Android)
+## Step 5: Preload Philosophy, Learner Profile & 2–3 Starter Learning Streams *(Recommended)*
 
-1. Open `https://api.<VM>.boxd.sh` in Safari/Chrome.
+Before handing Kukai to the learner, seed their initial Atlas so Day 1 never feels like a blank page:
+1. Pick a preset from `presets/` (`constructionist`, `socratic`, `waldorf`, `mastery`) and copy it to `~/agent-state/philosophy.yaml`.
+2. Write a short `~/agent-state/learner_profile.md` (preferred entry points, passions/metaphor anchors, pacing).
+3. Preload 2–3 starter **Learning Streams** with tailored Living Plans and 2–3 greyed-out Frontier Sprouts in `~/agent-state/knowledge_graph.json` (or via the `stream` CLI).
+
+---
+
+## Step 6: Optional Custom Domains (e.g. `kukai.yourdomain.dev` + `play.yourdomain.dev`)
+
+Keep the Studio app and public shareable creations on **two separate origins** so learner-built JS can never touch Studio tokens:
+- Bind `kukai.yourdomain.dev` → port `8787` (`boxd machine domain add "$VM" kukai.yourdomain.dev --port 8787`)
+- Bind `play.yourdomain.dev` → port `8788` (`boxd machine domain add "$VM" play.yourdomain.dev --port 8788`)
+- Set `KUKAI_SHARE_URL=https://play.yourdomain.dev` (and in `~/agent-state/config.json`).
+
+---
+
+## Step 7: Open on Any Device (Laptop, iPad, iPhone, Android, Omarchy)
+
+1. Open your Studio URL (`https://api.<VM>.boxd.sh` or custom domain) in Safari/Chrome.
 2. Paste `LEARNER_TOKEN` on the learner's device (or `GUARDIAN_TOKEN` on the guide's device).
-3. On iOS/iPadOS/Android: tap **Share → Add to Home Screen** to install Kukai as a full-screen PWA.
-4. Click **Guide** in the top bar (when logged in with `GUARDIAN_TOKEN`) to choose a **Learning Philosophy Preset** and drop your first **Nudge Seeds**.
+3. Install as a standalone app:
+   - **iOS / iPadOS / Android:** Share → *Add to Home Screen*
+   - **Omarchy / Linux:** `omarchy-webapp-install "Kukai" "https://<your-studio-url>" "https://<your-studio-url>/logo.svg"`
+   - **macOS:** Safari → *File → Add to Dock* (or pin in your Menu Bar with MenubarX)
+4. Click **Guide** in the top bar (when logged in with `GUARDIAN_TOKEN`) to tune voice, philosophy, learner profile, and Nudge Seeds.
 
 ---
 
@@ -91,11 +112,3 @@ From your laptop:
 DEPLOY_VM=kukai-maya ./agent/deploy
 ```
 Because all personal state lives in `~/agent-state/` and `~/public/`, updates are always a clean `git pull --ff-only && reload` with automatic rollback if `/health` fails.
-
----
-
-## Migrating an Existing `timabot-1` Instance to Kukai
-
-`kukai` is 100% backwards-compatible with `timabot-1`'s existing env vars (`TIMABOT_*`, `GEORGE_TOKEN`, `TIM_TOKEN`) and `~/agent-state/`. Once you push this repo to GitHub:
-1. On `timabot-1`: `cd ~/timabot && git remote set-url origin <kukai-repo-url> && git fetch origin && git reset --hard origin/main` (or clone into `~/kukai` and run `KUKAI_SERVICE=timabot ~/kukai/agent/setup.sh`).
-2. Run `reload --now` and verify `/health`.

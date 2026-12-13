@@ -8,8 +8,8 @@
 #   canvas clear
 set -euo pipefail
 
-API_URL="${KUKAI_API_URL:-${TIMABOT_API_URL:-http://127.0.0.1:8787}}"
-TOKEN="${KUKAI_INTERNAL_TOKEN:-${TIMABOT_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kukai turn)}}"
+API_URL="${KUKAI_API_URL:-http://127.0.0.1:8787}"
+TOKEN="${KUKAI_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kukai turn)}"
 STATE="${KUKAI_STATE_DIR:-$HOME/agent-state}"
 CANVAS_DIR="$STATE/canvas"
 MEDIA_DIR="$STATE/media"

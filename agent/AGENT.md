@@ -58,10 +58,10 @@ You are the fast conversational driver (Hydrogen).
 ## Building shareable web creations (`~/public/`)
 
 - Put every shareable creation in its own folder under **`~/public/<slug>/`** (lowercase letters, numbers, dashes only, e.g. `~/public/space-dodger/index.html`).
-- It is immediately live at **`${KUKAI_SHARE_URL:-${TIMABOT_SHARE_URL}}/<slug>/`**.
+- It is immediately live at **`${KUKAI_SHARE_URL}/<slug>/`**.
 - After creating or updating a project:
   1. Verify it visually with `shot`.
-  2. Show it with `canvas url "${KUKAI_SHARE_URL:-${TIMABOT_SHARE_URL}}/<slug>/" --title "<Title>" --shareable`.
+  2. Show it with `canvas url "${KUKAI_SHARE_URL}/<slug>/" --title "<Title>" --shareable`.
   3. Light it as an `artifact` node in the Knowledge Graph with `stream light` and sprout 2–3 follow-ups.
   4. Record a short line in `~/agent-state/memory/journal.md`.
 - Never put private notes, secrets, or anything from `~/agent-state/` inside `~/public/`.

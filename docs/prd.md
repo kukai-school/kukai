@@ -50,7 +50,7 @@ Instead of splitting the product into rigid "kids mode" vs. "adult mode," Kukai 
 
 #### Epic P3: Staying in the Loop (Messaging-First + Parent Web Studio)
 - **P3.1 (Dinner-Table Digest):** As a parent, I receive a crisp daily or weekly digest (via Telegram or email): *what my child got excited about, what they built (with playable links), concepts that clicked or felt tricky, and 2–3 great dinner-table questions I can ask them.*
-- **P3.2 (Direct Messaging with the Companion):** As a parent, I can message the companion directly from Telegram (`from="parent"`) to ask *"What has Tim been working on?"*, add a nudge seed, or adjust today's session limit — without touching a server or dashboard.
+- **P3.2 (Direct Messaging with the Companion):** As a parent, I can message the companion directly from Telegram (`from="parent"`) to ask *"What has Maya been working on?"*, add a nudge seed, or adjust today's session limit — without touching a server or dashboard.
 - **P3.3 (Memory & Audit Transparency):** As a parent, I can open a lightweight **Parent Web View** (protected by parent auth) to inspect/edit `MEMORY.md` and `learning_map.md`, view full transcripts if needed, and approve/revoke shared links or friend connections.
 - **P3.4 (Safety Alerts):** As a parent, if my child asks something outside configured boundaries or hits a safety guardrail repeatedly, I get a calm, non-alarmist private note on Telegram so I can talk to them myself.
 
@@ -82,9 +82,9 @@ Instead of splitting the product into rigid "kids mode" vs. "adult mode," Kukai 
 *(Crucial for MIT Lifelong Kindergarten's **Peers** pillar — and the most organic growth loop for an open-source project!)*
 
 #### Epic F1: Zero-Friction Play & Peer Pride
-- **F1.1 (Instant Playable Link):** As a friend who receives a link (e.g., `share.timabot.example/space-dodger/`), I can immediately play the game, run the simulation, or read the interactive story in any browser — **no login, no account, no app install**.
+- **F1.1 (Instant Playable Link):** As a friend who receives a link (e.g., `play.kukai.example/space-dodger/`), I can immediately play the game, run the simulation, or read the interactive story in any browser — **no login, no account, no app install**.
 - **F1.2 (Safe Lightweight Reaction / Guestbook — Optional):** As a friend, I can leave a safe, parent-moderated preset reaction (e.g., *"So cool!"*, *"Level 3 got me!"*, or a high score) so the creator feels real peer excitement without opening an unmoderated chat room.
-- **F1.3 (Respectful Parent Discovery):** At the bottom of a shared creation, a subtle, non-spammy footer (*"Built by Tim with Kukai — open-source AI learning studio for kids"*) lets the friend's curious parent learn how to spin one up for their own kid.
+- **F1.3 (Respectful Parent Discovery):** At the bottom of a shared creation, a subtle, non-spammy footer (*"Built with Kukai — open-source AI learning studio"*) lets the friend's curious parent learn how to spin one up for their own kid.
 
 ---
 
@@ -94,7 +94,7 @@ Instead of splitting the product into rigid "kids mode" vs. "adult mode," Kukai 
 
 #### Epic P2P1: Parent-Approved Peer Links & Remixing
 - **P2P1.1 (Parent-to-Parent Handshake):** As two parents who know each other in real life, we can exchange a one-time **Peer Invite Code** so our kids' instances can safely see each other's shared Workshop creations (zero public directory, zero strangers).
-- **P2P1.2 (Scratch-Style Remixing with Your Own Tutor):** As a child whose friend also has a tutor, I can open my friend's shared game and tap **"Remix with my tutor"** — my companion imports the static HTML/JS project into my sandbox and helps me add my own twist (e.g., *"Let's add a boss level to Tim's space dodger!"*), while automatically crediting the original creator.
+- **P2P1.2 (Scratch-Style Remixing with Your Own Tutor):** As a child whose friend also has a tutor, I can open my friend's shared game and tap **"Remix with my tutor"** — my companion imports the static HTML/JS project into my sandbox and helps me add my own twist (e.g., *"Let's add a boss level to Maya's space dodger!"*), while automatically crediting the original creator.
 - **P2P1.3 (Async Creative Challenges):** As two friends with tutors, we can exchange lightweight creative prompts or mini-challenges (*"Build a bridge that holds 10 trucks"*), then play each other's solutions — turning solitary screen time into collaborative play.
 
 ---
@@ -264,13 +264,13 @@ Should the parent get a Telegram bot, an email digest, or their own app?
 
 ---
 
-## 9. Phased Roadmap (From Timabot → Kukai)
+## 9. Phased Roadmap
 
 | Phase | Scope | Definition of Done |
 | :--- | :--- | :--- |
-| **Phase 0 (Now — Timabot)** | Voice + GenUI Canvas + `agy` + `~/public/` + Memory rollover for Tim. | Live and battle-tested with Tim daily. |
-| **Phase 1: Pedagogy & Parent Loop** | Add `philosophy.yaml` (4 presets + dials), `learning_map.md`, `knowledge_graph.json` (Fog-of-War Frontier Sprouts), `nudge_seeds.md`, server-side rhythm/time guardrails, Telegram Parent Bot, and Weekly Dinner-Table Digest. | George uses Telegram to follow Tim's curiosity and drop nudge seeds; Tim experiences noticeably better Socratic/Constructionist balance and explores his Living Knowledge Graph. |
-| **Phase 2: Public Self-Hosted Release** | Extract Tim-specific config out of code; add `/parent` onboarding & memory editor; ship 1-command `boxd` + `agy` setup script, `DEPLOY.md` / `SKILL.md`, and Noncommercial/Fair-Source license. | A technical friend (or their AI agent) deploys a fresh Kukai VM on `boxd` for their own kid in <5 minutes. |
+| **Phase 0 (Core Engine)** | Voice + GenUI Canvas + `agy` + `~/public/` + SQLite FTS5 + Memory rollover. | Live and battle-tested daily. |
+| **Phase 1: Pedagogy, Atlas & Guide Studio** | `philosophy.yaml` (4 presets + dials), `learner_profile.md`, `knowledge_graph.json` (Learning Streams + Living Plans + Fog-of-War Frontier Sprouts), `nudge_seeds.md`, server-side rhythm/quiet-hours guardrails, Guide Studio UI, and async Reflection Digests. | Guides configure philosophy/profile/voice and drop nudge seeds; learners explore Learning Streams & Atlas daily. |
+| **Phase 2: Public Self-Hosted Release** | Clean `kukai-school/kukai` repo, `kukai.school` landing page with copy-paste agent deploy prompt, 1-command `boxd` + `agy` setup, and PolyForm Noncommercial license. | A technical parent (or their AI agent) deploys a fresh Kukai VM on `boxd` in <5 minutes. |
 | **Phase 3: Workshop, Peers & Remixing** | "My Workshop" artifact gallery, Living Knowledge Graph interactive UI, safe share links with optional preset reactions, parent-approved Peer Handshake, and "Remix with my tutor" across instances. | Two kids on separate family instances play and remix each other's creations safely. |
 | **Phase 4: Hosted Kukai Cloud** | Launch `kukai.school` (BYOK $9/mo + Standard $35/mo + Maker $49/mo) backed by `boxd` golden snapshots (`--from-snapshot --isolated`), `auto-hibernate`, smart model routing (Hydrogen/Flash + Neon), and Stripe billing. | Non-technical parents sign up and hand an iPad/laptop QR code to their kid in under 2 minutes with healthy unit economics. |
 

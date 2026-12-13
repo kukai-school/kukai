@@ -70,7 +70,7 @@ type RawConfig = {
 	companion?: Partial<InstanceConfig["companion"]>;
 	learner?: Partial<InstanceConfig["learner"]>;
 	guides?: GuideEntry[];
-	// Legacy Timabot config.json shape (supported seamlessly)
+	// Also supports legacy child/parent keys in config.json
 	child?: Partial<InstanceConfig["learner"]>;
 	parent?: { id?: string; name?: string };
 	urls?: Partial<InstanceConfig["urls"]>;
@@ -88,8 +88,8 @@ export function loadConfig(stateDir: string): InstanceConfig {
 		}
 	}
 
-	const envShare = process.env.KUKAI_SHARE_URL ?? process.env.TIMABOT_SHARE_URL;
-	const envVoice = process.env.KUKAI_TTS_VOICE ?? process.env.TIMABOT_TTS_VOICE;
+	const envShare = process.env.KUKAI_SHARE_URL;
+	const envVoice = process.env.KUKAI_TTS_VOICE;
 	const envVoiceStyle = process.env.KUKAI_TTS_STYLE;
 	const envLangs = process.env.KUKAI_LANGUAGES
 		? process.env.KUKAI_LANGUAGES.split(",").map((s) => s.trim()).filter(Boolean)

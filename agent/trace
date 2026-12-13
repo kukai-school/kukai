@@ -4,7 +4,7 @@
 #   TRACE_VM=kukai-maya agent/trace 50         last 50 turns
 #   TRACE_VM=kukai-maya agent/trace show <n>   full prompt, reply, tokens, and error for turn n
 set -euo pipefail
-VM="${TRACE_VM:?set TRACE_VM=<boxd-vm-name> (e.g. TRACE_VM=timabot-1 ./agent/trace)}"
+VM="${TRACE_VM:?set TRACE_VM=<boxd-vm-name> (e.g. TRACE_VM=kukai-maya ./agent/trace)}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 boxd machine cp "$VM:agent-state/kukai.db" "$tmp/kukai.db" >/dev/null 2>&1

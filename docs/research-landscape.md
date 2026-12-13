@@ -1,6 +1,6 @@
 # Landscape Research: Parent-Configurable AI Learning Partners for Kids
 
-> **Core finding:** There is **no dominant open-source (or commercial) platform** that combines **parent-configurable learning philosophy**, **voice-first interaction**, **live Generative UI / interactive canvas**, **autonomous co-building**, and **persistent curiosity-driven memory**. Existing tools are fragmented into rigid homeschool/school tutors, basic voice toys, or generic chatbots with bolted-on "study modes." What we are building with **Timabot** sits squarely in an underserved, high-value white space.
+> **Core finding:** There is **no dominant open-source (or commercial) platform** that combines **parent-configurable learning philosophy**, **voice-first interaction**, **live Generative UI / interactive canvas**, **autonomous co-building**, and **persistent curiosity-driven memory**. Existing tools are fragmented into rigid homeschool/school tutors, basic voice toys, or generic chatbots with bolted-on "study modes." What we are building with **Kukai** sits squarely in an underserved, high-value white space.
 
 ---
 
@@ -10,7 +10,7 @@
 
 A wave of developer-parents and indie builders have started open-sourcing child-safe AI companions on GitHub, each solving one slice of the problem:
 
-| Project | Core Focus | What It Does Well | What's Missing vs. Timabot |
+| Project | Core Focus | What It Does Well | What's Missing vs. Kukai |
 | :--- | :--- | :--- | :--- |
 | **`studylamp/praeceptor`** | Self-hosted homeschool AI tutor | Best-in-class **parent governance**: subject rails, scope dials, Socratic vs. answer-key policy per subject, hard daily token caps, pre-call classifier gate, LAN Docker, full audit log. | Text-only, rigid/restrictive curriculum framing; no voice, no GenUI canvas, no co-building or curiosity-led play. |
 | **`Hermes815/kid-mode-jarvis`** | Voice + tablet "JARVIS" mentor (built by a dad for his 7yo) | Closest architectural cousin: **Gemini Live** voice + **server-authoritative backend** (LLM acts out persona, server enforces rules/permissions) + real-world science missions + parent-reviewed memory. | No general-purpose Generative UI or coding/co-building sandbox; not structured as a configurable multi-philosophy framework. |
@@ -42,14 +42,14 @@ A wave of developer-parents and indie builders have started open-sourcing child-
 
 ---
 
-## 2. Why Timabot's Architecture Sits in a Real White Space
+## 2. Why Kukai's Architecture Sits in a Real White Space
 
 ```mermaid
 quadrantChart
     title Kids AI Learning Landscape
     x-axis "Passive / Answer-Bot" --> "Active Co-Builder & GenUI"
     y-axis "Rigid / Curriculum-Locked" --> "Curiosity-Led & Parent-Configurable"
-    quadrant-1 "THE WHITE SPACE (Timabot)"
+    quadrant-1 "THE WHITE SPACE (Kukai)"
     quadrant-2 "Voice Toys (Heeyo, Curio)"
     quadrant-3 "School Tutors (Khanmigo, Synthesis, Praeceptor)"
     quadrant-4 "Coding Sandboxes (kids-opencode)"
@@ -61,12 +61,12 @@ quadrantChart
     "Heeyo / Curio": [0.32, 0.72]
     "kid-mode-jarvis": [0.48, 0.78]
     "kids-opencode": [0.76, 0.48]
-    "Timabot Vision": [0.88, 0.88]
+    "Kukai Vision": [0.88, 0.88]
 ```
 
 With frontier models like **Gemini 4 Neon**, the model *already* knows how to speak warmly, code interactive HTML/JS simulations on the fly, adapt vocabulary, and hold a Socratic conversation. You no longer need a massive, brittle curriculum engine.
 
-What makes Timabot's pattern uniquely powerful — and widely useful to other families — is the **combination** of five things nobody has unified yet:
+What makes Kukai's pattern uniquely powerful — and widely useful to other families — is the **combination** of five things nobody has unified yet:
 1. **Dual-Channel Voice + Live Generative UI (`canvas`)**: Kids aged 6–12 think and speak far faster than they type, and understand concepts 10x faster through interactive manipulatives, simulations, and visual diagrams than walls of text.
 2. **Co-Builder, Not Just Tutor**: Backed by a real coding/building agent with a shareable web folder (`~/public/<slug>/`), the child isn't just *asking questions* — they are *making* games, physics toys, illustrated stories, and experiments they can share with friends.
 3. **Curiosity-First + Gentle Nudging**: Instead of forcing a school syllabus, it follows the child's obsession and weaves deeper concepts into it over weeks and months.

@@ -41,14 +41,14 @@ import { readRecentDigests, runReflectionPass } from "./reflect.ts";
 import { runAgyTurn } from "./runner.ts";
 
 const HOME = process.env.HOME!;
-const REPO = process.env.KUKAI_REPO ?? process.env.TIMABOT_REPO ?? resolve(import.meta.dir, "..");
+const REPO = process.env.KUKAI_REPO ?? resolve(import.meta.dir, "..");
 const STATE = process.env.KUKAI_STATE_DIR ?? join(HOME, "agent-state");
 const MEMORY_DIR = join(STATE, "memory");
 const MEDIA_DIR = join(STATE, "media");
 const CANVAS_DIR = join(STATE, "canvas");
 const PUBLIC_DIR = process.env.KUKAI_PUBLIC_DIR ?? join(HOME, "public");
-const API_PORT = Number(process.env.KUKAI_API_PORT ?? process.env.TIMABOT_API_PORT ?? 8787);
-const SHARE_PORT = Number(process.env.KUKAI_SHARE_PORT ?? process.env.TIMABOT_SHARE_PORT ?? 8788);
+const API_PORT = Number(process.env.KUKAI_API_PORT ?? 8787);
+const SHARE_PORT = Number(process.env.KUKAI_SHARE_PORT ?? 8788);
 
 for (const d of [STATE, MEMORY_DIR, MEDIA_DIR, CANVAS_DIR, PUBLIC_DIR]) {
 	mkdirSync(d, { recursive: true });
@@ -57,23 +57,17 @@ for (const d of [STATE, MEMORY_DIR, MEDIA_DIR, CANVAS_DIR, PUBLIC_DIR]) {
 const CONFIG = loadConfig(STATE);
 const GUIDE = primaryGuide(CONFIG);
 const SHARE_URL = CONFIG.urls.share;
-const GUIDE_TOKEN =
-	process.env.GUARDIAN_TOKEN ??
-	process.env.PARENT_TOKEN ??
-	process.env.KUKAI_API_TOKEN ??
-	process.env.GEORGE_TOKEN ??
-	process.env.TIMABOT_API_TOKEN ??
-	"";
-const LEARNER_TOKEN = process.env.LEARNER_TOKEN ?? process.env.CHILD_TOKEN ?? process.env.TIM_TOKEN ?? "";
+const GUIDE_TOKEN = process.env.GUARDIAN_TOKEN ?? process.env.PARENT_TOKEN ?? process.env.KUKAI_API_TOKEN ?? "";
+const LEARNER_TOKEN = process.env.LEARNER_TOKEN ?? process.env.CHILD_TOKEN ?? "";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? "";
-const MAIN_MODEL = process.env.KUKAI_MODEL ?? process.env.TIMABOT_MODEL ?? "gemini-4-hydrogen-low";
+const MAIN_MODEL = process.env.KUKAI_MODEL ?? "gemini-4-hydrogen-low";
 const REFLECT_MODEL = process.env.KUKAI_REFLECT_MODEL ?? MAIN_MODEL;
-const STT_MODEL = process.env.KUKAI_STT_MODEL ?? process.env.TIMABOT_STT_MODEL ?? "gemini-3.8-flash";
-const TTS_MODEL = process.env.KUKAI_TTS_MODEL ?? process.env.TIMABOT_TTS_MODEL ?? "gemini-3.8-flash-tts";
+const STT_MODEL = process.env.KUKAI_STT_MODEL ?? "gemini-3.8-flash";
+const TTS_MODEL = process.env.KUKAI_TTS_MODEL ?? "gemini-3.8-flash-tts";
 let currentVoice = CONFIG.companion.voice;
 let currentVoiceStyle = CONFIG.companion.voice_style ?? "Warm, curious, lively conversational pace";
-const IMAGE_MODEL = process.env.KUKAI_IMAGE_MODEL ?? process.env.TIMABOT_IMAGE_MODEL ?? "gemini-nano-banana-3";
-const MAX_CONTEXT = Number(process.env.KUKAI_MAX_CONTEXT ?? process.env.TIMABOT_MAX_CONTEXT ?? 120_000);
+const IMAGE_MODEL = process.env.KUKAI_IMAGE_MODEL ?? "gemini-nano-banana-3";
+const MAX_CONTEXT = Number(process.env.KUKAI_MAX_CONTEXT ?? 120_000);
 const INTERNAL_TOKEN = randomBytes(24).toString("hex");
 const STARTED_AT = Date.now();
 
@@ -198,7 +192,7 @@ function getAuthRole(req: Request, url: URL): AuthRole | null {
 
 function isInternalAuthorized(req: Request, ip: string): boolean {
 	const isLoopback = ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
-	const tok = req.headers.get("x-kukai-internal-token") ?? req.headers.get("x-timabot-internal-token") ?? "";
+	const tok = req.headers.get("x-kukai-internal-token") ?? "";
 	return isLoopback && safeEqual(tok, INTERNAL_TOKEN);
 }
 
