@@ -25,11 +25,14 @@ import { GraphStore } from "./graph.ts";
 import {
 	appendNudgeSeed,
 	applyPreset,
+	ensureLearnerProfileFile,
 	ensureNudgeSeedsFile,
 	ensurePhilosophyFile,
 	listPresets,
+	readLearnerProfile,
 	readNudgeSeeds,
 	readPhilosophy,
+	writeLearnerProfile,
 	writePhilosophyYaml,
 } from "./philosophy.ts";
 import { compileSessionContext } from "./prompt.ts";
@@ -73,6 +76,7 @@ const INTERNAL_TOKEN = randomBytes(24).toString("hex");
 const STARTED_AT = Date.now();
 
 ensurePhilosophyFile(STATE, REPO);
+ensureLearnerProfileFile(STATE);
 ensureNudgeSeedsFile(STATE);
 const graphStore = new GraphStore(STATE);
 
@@ -667,10 +671,11 @@ Bun.serve({
 			if (body.action === "stream") {
 				const s = graphStore.upsertStream({
 					id: body.id,
-					title: String(body.title ?? body.id ?? "Stream"),
+					title: String(body.title ?? ""),
 					emoji: body.emoji,
 					color: body.color,
 					description: body.description,
+					plan: body.plan,
 				});
 				log({ kind: "graph_stream", stream: s.id, title: s.title });
 				broadcast({ type: "graph", graph: graphStore.get() });
@@ -831,11 +836,22 @@ Bun.serve({
 			return jsonRes({
 				philosophy: phil,
 				presets: listPresets(REPO),
+				learner_profile: readLearnerProfile(STATE),
 				nudge_seeds: readNudgeSeeds(STATE),
 				memory: existsSync(memoryPath) ? readFileSync(memoryPath, "utf8") : "",
 				digests: readRecentDigests(STATE),
 				guardrails: CONFIG.guardrails,
 			});
+		}
+
+		if (url.pathname === "/api/guide/profile" && req.method === "POST") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			const content = String(body?.learner_profile ?? "").trim();
+			if (!content) return jsonRes({ error: "empty learner_profile" }, 400);
+			writeLearnerProfile(STATE, content);
+			log({ kind: "learner_profile_update" });
+			return jsonRes({ ok: true, learner_profile: readLearnerProfile(STATE) });
 		}
 
 		if (url.pathname === "/api/guide/reflect" && req.method === "POST") {

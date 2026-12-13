@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { InstanceConfig } from "./config.ts";
 import type { KnowledgeGraph } from "./graph.ts";
-import { readNudgeSeeds, readPhilosophy } from "./philosophy.ts";
+import { readLearnerProfile, readNudgeSeeds, readPhilosophy } from "./philosophy.ts";
 
 export function compileSessionContext(opts: {
 	stateDir: string;
@@ -13,6 +13,7 @@ export function compileSessionContext(opts: {
 }): string {
 	const { stateDir, repoDir, config, graph, handoff } = opts;
 	const phil = readPhilosophy(stateDir, repoDir);
+	const learnerProfile = readLearnerProfile(stateDir).trim();
 	const nudges = readNudgeSeeds(stateDir).trim();
 	const memoryPath = join(stateDir, "memory", "MEMORY.md");
 	const journalPath = join(stateDir, "memory", "journal.md");
@@ -35,7 +36,8 @@ export function compileSessionContext(opts: {
 							.filter((n) => n.status === "frontier")
 							.slice(0, 3)
 							.map((n) => n.title);
-						return `- ${s.emoji} ${s.title} (${s.id}): lit=[${lit.join(", ") || "none"}] | frontier=[${frontier.join(", ") || "none"}]`;
+						const planPart = s.plan ? ` | plan: ${s.plan}` : "";
+						return `- ${s.emoji} ${s.title} (${s.id}): lit=[${lit.join(", ") || "none"}] | frontier=[${frontier.join(", ") || "none"}]${planPart}`;
 					})
 					.join("\n");
 
@@ -51,6 +53,9 @@ export function compileSessionContext(opts: {
 		"",
 		"### Active Learning Philosophy (philosophy.yaml)",
 		phil.yaml.trim(),
+		"",
+		"### How This Learner Learns Best (learner_profile.md)",
+		learnerProfile,
 		"",
 		"### Guide / Self Nudge Seeds (nudge_seeds.md)",
 		nudges,

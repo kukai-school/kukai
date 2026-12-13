@@ -146,13 +146,15 @@ Chat transcripts are ephemeral; **Learning Artifacts** are tangible, durable thi
 
 Instead of a static curriculum tree (which feels like school), a blank chat box (blank-page paralysis), or a giant unorganized graph (overwhelming), Kukai pairs **Learning Streams** (the inviting daily entry point) with one underlying **Living Knowledge Graph** (`knowledge_graph.json`).
 
-### A. Learning Streams (The Home Screen)
-When a learner opens Kukai (whether 10 or 40), they see:
-1. **"Ask anything..." (Voice + Input Omnibar):** Pure spontaneous curiosity. Ask any random question — Kukai answers, builds a visual/simulation if helpful, and either links it to an existing stream or offers *"Start a new Learning Stream for this?"*.
-2. **Active Learning Streams (3–5 living cards):** Each Stream (e.g., *Space Games*, *How Rockets Work*, *Dutch Stories* — or *Physics*, *Jazz Theory*, *Japanese*) is simply a **named, active constellation/subgraph** inside the Living Knowledge Graph. Each card shows:
-   - **Continue where you left off:** One tap to resume the last artifact or conversation in that stream.
-   - **2–3 Greyed-Out Frontier Sprouts:** Inviting next-step questions or mini-projects tailored to that stream (e.g., under *Jazz Theory*: 🔒 *"Interactive tritone substitution playground"*, 🔒 *"Build a ii-V-I ear trainer"*).
-   - **Guide / Self Nudge Seeds** can be dropped directly into a stream (or used to suggest a new dormant stream).
+### A. Learning Streams, Living Plans & Preloaded Onboarding
+When a learner opens Kukai for the very first time (whether 10 or 40), they never face a blank page:
+1. **Preloaded First-Time Onboarding:** During setup, the guide (parent, mentor, or self) picks a **Philosophy Preset**, sets initial **How They Learn Best** hints (`learner_profile.md` — entry-point preference, pacing, metaphor anchors), and chooses **2–3 Starter Learning Streams**. Kukai immediately pre-seeds those streams with tailored Living Plans and 2–3 inviting greyed-out Frontier Sprouts so Day 1 feels alive and made just for them.
+2. **"Ask anything..." (Voice + Input Omnibar):** Pure spontaneous curiosity. Ask any random question — Kukai answers, builds a visual/simulation if helpful, and either links it to an existing stream or offers *"Start a new Learning Stream for this?"*.
+3. **Active Learning Streams & Per-Stream Living Plans (3–5 living cards):** Each Stream (e.g., *Space Games*, *How Rockets Work*, *Dutch Stories* — or *Physics*, *Jazz Theory*, *Japanese*) is a **named, active constellation/subgraph** inside the Living Knowledge Graph paired with a compact **Living Plan** (shaped by `philosophy.yaml` + `learner_profile.md`):
+   - **Tailored Entry Hook:** Never defaults to generic "textbook Chapter 1" — picks the entry doorway that clicks for *this* learner (e.g., for a tinkerer starting *Jazz Theory*: *"Open a 4-chord looper and swap one note to hear tension & release first"*).
+   - **Loose Pedagogical Arc & Metaphor Bridges:** 3–5 evolving milestones bridging from passions/mental models the learner already has, continuously revised by Kukai and the async reflection pass as the learner explores.
+   - **Continue + 2–3 Greyed-Out Frontier Sprouts:** One tap to resume or unlock the next inviting branch.
+   - **Living Learner Profile (`learner_profile.md`):** Starts with onboarding hunches and continuously self-discovers how the learner learns best from real session evidence.
 
 ### B. The Living Knowledge Graph (Underlying Structure & Constellation View)
 1. **Lit Nodes (Explored Territory):** Every topic deeply explored or **Learning Artifact** built becomes a glowing node in the learner's map, grouped visually by its Learning Stream. Tapping any lit node opens the artifact or lets the learner jump right back in ("Continue from here").

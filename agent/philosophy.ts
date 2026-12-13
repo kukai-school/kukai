@@ -81,3 +81,32 @@ export function appendNudgeSeed(stateDir: string, seed: string, stream?: string,
 	writeFileSync(file, next);
 	return next;
 }
+
+export function ensureLearnerProfileFile(stateDir: string): string {
+	const file = join(stateDir, "learner_profile.md");
+	if (!existsSync(file)) {
+		writeFileSync(
+			file,
+			[
+				"# How I Learn Best (Living Learner Profile)",
+				"",
+				"Continuously updated as Kukai discovers what clicks for this learner.",
+				"",
+				"- **Best entry points:** Interactive tinkering, visual intuition, and building real things before abstract definitions.",
+				"- **Pacing & challenge:** Curious and playful; step down to an interactive visual when stuck rather than lecturing.",
+				"- **Metaphor anchors:** (Update with passions and mental models this learner already loves.)",
+				"- **Observed patterns:** (Refined automatically after sessions.)",
+				"",
+			].join("\n"),
+		);
+	}
+	return file;
+}
+
+export function readLearnerProfile(stateDir: string): string {
+	return readFileSync(ensureLearnerProfileFile(stateDir), "utf8");
+}
+
+export function writeLearnerProfile(stateDir: string, content: string): void {
+	writeFileSync(join(stateDir, "learner_profile.md"), content.trimEnd() + "\n");
+}

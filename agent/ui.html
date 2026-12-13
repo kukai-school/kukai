@@ -449,6 +449,13 @@
         </div>
       </div>
       <div>
+        <h4>How They Learn Best (learner_profile.md)</h4>
+        <textarea id="profileMd" rows="6" style="width:100%; font-family:var(--font-mono); font-size:12px;"></textarea>
+        <div class="row" style="margin-top:6px; justify-content:flex-end;">
+          <button id="saveProfileBtn" class="primary">Save Profile</button>
+        </div>
+      </div>
+      <div>
         <h4>Active Nudge Seeds</h4>
         <pre id="nudgePre"></pre>
       </div>
@@ -902,6 +909,7 @@
         ssel.append(opt);
       }
       $("philYaml").value = data.philosophy?.yaml || "";
+      $("profileMd").value = data.learner_profile || "";
       $("nudgePre").textContent = data.nudge_seeds || "";
       $("memoryPre").textContent = data.memory || "";
       $("digestPre").textContent = data.digests || "(No digests yet — runs automatically after sessions or click Run Reflection Now.)";
@@ -1054,6 +1062,14 @@
       });
       $("savePhilBtn").textContent = "Saved!";
       setTimeout(() => ($("savePhilBtn").textContent = "Save Philosophy"), 1400);
+    };
+    $("saveProfileBtn").onclick = async () => {
+      await api("/api/guide/profile", {
+        method: "POST",
+        body: JSON.stringify({ learner_profile: $("profileMd").value }),
+      });
+      $("saveProfileBtn").textContent = "Saved!";
+      setTimeout(() => ($("saveProfileBtn").textContent = "Save Profile"), 1400);
     };
     $("reflectBtn").onclick = async () => {
       $("reflectBtn").textContent = "Reflecting...";

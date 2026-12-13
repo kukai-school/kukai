@@ -7,6 +7,7 @@ export type LearningStream = {
 	emoji: string;
 	color: string;
 	description?: string;
+	plan?: string;
 	updated_at: string;
 };
 
@@ -84,15 +85,23 @@ export class GraphStore {
 		return this.graph;
 	}
 
-	upsertStream(input: { id?: string; title: string; emoji?: string; color?: string; description?: string }): LearningStream {
+	upsertStream(input: {
+		id?: string;
+		title: string;
+		emoji?: string;
+		color?: string;
+		description?: string;
+		plan?: string;
+	}): LearningStream {
 		const id = slugify(input.id || input.title);
 		const now = new Date().toISOString();
 		const existing = this.graph.streams.find((s) => s.id === id);
 		if (existing) {
-			existing.title = input.title || existing.title;
+			if (input.title) existing.title = input.title;
 			if (input.emoji) existing.emoji = input.emoji;
 			if (input.color) existing.color = input.color;
 			if (input.description !== undefined) existing.description = input.description;
+			if (input.plan !== undefined) existing.plan = input.plan;
 			existing.updated_at = now;
 			this.save();
 			return existing;
@@ -103,6 +112,7 @@ export class GraphStore {
 			emoji: input.emoji || "✨",
 			color: input.color || PALETTE[this.graph.streams.length % PALETTE.length],
 			description: input.description,
+			plan: input.plan,
 			updated_at: now,
 		};
 		this.graph.streams.push(stream);

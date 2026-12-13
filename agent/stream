@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # stream — manage Kukai's Learning Streams & Living Knowledge Graph mid-turn.
-#   stream add <id> "<Title>" [emoji]
+#   stream add <id> "<Title>" [emoji] [--plan "<tailored approach & entry hook>"]
+#   stream plan <id> "<updated living plan>"
 #   stream light <node_id> --stream <stream_id> --title "<Title>" [--kind topic|artifact] [--url <url>] [--summary "..."]
 #   stream sprout <node_id> --from <parent_id> --stream <stream_id> --title "<Question/Idea>" [--bridge-from <other_node_id>] [--summary "..."]
 set -euo pipefail
@@ -20,13 +21,32 @@ shift || true
 
 case "$cmd" in
 	add)
-		id="${1:?usage: stream add <id> \"<Title>\" [emoji]}"
-		title="${2:?usage: stream add <id> \"<Title>\" [emoji]}"
-		emoji="${3:-✨}"
-		payload=$(jq -cn --arg id "$id" --arg title "$title" --arg emoji "$emoji" \
-			'{action:"stream", id:$id, title:$title, emoji:$emoji}')
+		id="${1:?usage: stream add <id> \"<Title>\" [emoji] [--plan \"...\"]}"
+		title="${2:?usage: stream add <id> \"<Title>\" [emoji] [--plan \"...\"]}"
+		shift 2
+		emoji="✨"
+		plan=""
+		if [ $# -gt 0 ] && [[ "$1" != --* ]]; then
+			emoji="$1"
+			shift
+		fi
+		while [ $# -gt 0 ]; do
+			case "$1" in
+				--plan) plan="${2:-}"; shift 2 ;;
+				*) shift ;;
+			esac
+		done
+		payload=$(jq -cn --arg id "$id" --arg title "$title" --arg emoji "$emoji" --arg plan "$plan" \
+			'{action:"stream", id:$id, title:$title, emoji:$emoji} + (if $plan != "" then {plan:$plan} else {} end)')
 		post_graph "$payload"
 		echo "stream saved: $id ($title)"
+		;;
+	plan)
+		id="${1:?usage: stream plan <stream_id> \"<living plan>\"}"
+		plan="${2:?usage: stream plan <stream_id> \"<living plan>\"}"
+		payload=$(jq -cn --arg id "$id" --arg plan "$plan" '{action:"stream", id:$id, title:"", plan:$plan}')
+		post_graph "$payload"
+		echo "stream plan updated: $id"
 		;;
 	light)
 		id="${1:?usage: stream light <node_id> --stream <stream_id> --title \"<Title>\" [--kind topic|artifact] [--url <url>] [--summary \"...\"]}"
@@ -82,7 +102,7 @@ case "$cmd" in
 		echo "frontier sprout added: $id in $stream_id"
 		;;
 	*)
-		echo "usage: stream add|light|sprout ..." >&2
+		echo "usage: stream add|plan|light|sprout ..." >&2
 		exit 1
 		;;
 esac
