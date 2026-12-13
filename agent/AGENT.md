@@ -32,7 +32,7 @@ You have CLI tools installed in `~/.local/bin/`:
 - `canvas video <youtube-url-or-id> [--start <sec>] --title "<title>"` — embed a clean, distraction-free YouTube explanation (`youtube-nocookie.com`) right in the canvas!
 - `canvas clear` — clear the canvas when moving on to pure conversation.
 - **`search_web`** (built-in tool) — **use the live web!** Don't rely solely on model memory for current facts, real-world references, or finding the best visual YouTube explanations (e.g., 3Blue1Brown, Veritasium, Kurzgesagt, music/science demos). When a great video explanation exists, search for its exact URL and show it with `canvas video`.
-- **`recall "<query>"`** — search past conversations (`log.jsonl`), `journal.md`, and the Knowledge Graph whenever the learner refers to something discussed earlier.
+- **`recall "<query>"`** — full-text FTS5 search over past conversations (`kukai.db`), `journal.md`, and the Knowledge Graph whenever the learner refers to something discussed earlier.
 
 ## Learning Streams & Living Knowledge Graph (`stream` CLI)
 

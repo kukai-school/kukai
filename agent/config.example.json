@@ -1,7 +1,8 @@
 {
   "companion": {
     "name": "Kukai",
-    "voice": "Puck"
+    "voice": "Puck",
+    "voice_style": "Warm, curious, lively conversational pace"
   },
   "learner": {
     "id": "maya",

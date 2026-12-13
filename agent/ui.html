@@ -450,6 +450,15 @@
         </div>
       </div>
       <div>
+        <h4>Companion Voice (Gemini 3.8 TTS)</h4>
+        <div class="row">
+          <select id="voiceSel" style="flex:1"></select>
+          <button id="testVoiceBtn">Test</button>
+          <button id="saveVoiceBtn" class="primary">Save Voice</button>
+        </div>
+        <input id="voiceStyleInput" placeholder="Delivery style (e.g. Warm, curious, lively conversational pace)" style="width:100%; margin-top:6px;" />
+      </div>
+      <div>
         <h4>How They Learn Best (learner_profile.md)</h4>
         <textarea id="profileMd" rows="6" style="width:100%; font-family:var(--font-mono); font-size:12px;"></textarea>
         <div class="row" style="margin-top:6px; justify-content:flex-end;">
@@ -914,6 +923,16 @@
         opt.textContent = `${s.emoji || "✨"} ${s.title}`;
         ssel.append(opt);
       }
+      const vsel = $("voiceSel");
+      vsel.innerHTML = "";
+      for (const v of data.voice?.available || []) {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = v;
+        if (v === data.voice?.current) opt.selected = true;
+        vsel.append(opt);
+      }
+      $("voiceStyleInput").value = data.voice?.style || "";
       $("philYaml").value = data.philosophy?.yaml || "";
       $("profileMd").value = data.learner_profile || "";
       $("nudgePre").textContent = data.nudge_seeds || "";
@@ -1076,6 +1095,36 @@
       });
       $("saveProfileBtn").textContent = "Saved!";
       setTimeout(() => ($("saveProfileBtn").textContent = "Save Profile"), 1400);
+    };
+    $("saveVoiceBtn").onclick = async () => {
+      await api("/api/guide/voice", {
+        method: "POST",
+        body: JSON.stringify({ voice: $("voiceSel").value, voice_style: $("voiceStyleInput").value }),
+      });
+      $("saveVoiceBtn").textContent = "Saved!";
+      setTimeout(() => ($("saveVoiceBtn").textContent = "Save Voice"), 1400);
+    };
+    $("testVoiceBtn").onclick = async () => {
+      $("testVoiceBtn").textContent = "Playing...";
+      try {
+        const res = await fetch("/api/speak", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: "Bearer " + token },
+          body: JSON.stringify({
+            text: `Hi! I'm ${companionName}, ready to build and explore with you.`,
+            voice: $("voiceSel").value,
+            voice_style: $("voiceStyleInput").value,
+          }),
+        });
+        if (res.ok) {
+          const url = URL.createObjectURL(await res.blob());
+          const audio = new Audio(url);
+          audio.onended = () => URL.revokeObjectURL(url);
+          await audio.play();
+        }
+      } finally {
+        $("testVoiceBtn").textContent = "Test";
+      }
     };
     $("reflectBtn").onclick = async () => {
       $("reflectBtn").textContent = "Reflecting...";

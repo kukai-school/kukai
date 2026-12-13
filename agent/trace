@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# trace — inspect Kukai's conversation log from your laptop (wakes VM if sleeping).
+# trace — inspect Kukai's SQLite turn log from your laptop (wakes VM if sleeping).
 #   TRACE_VM=kukai-maya agent/trace            last 20 turns
 #   TRACE_VM=kukai-maya agent/trace 50         last 50 turns
 #   TRACE_VM=kukai-maya agent/trace show <n>   full prompt, reply, tokens, and error for turn n
@@ -7,36 +7,38 @@ set -euo pipefail
 VM="${TRACE_VM:?set TRACE_VM=<boxd-vm-name> (e.g. TRACE_VM=timabot-1 ./agent/trace)}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-boxd machine cp "$VM:agent-state/log.jsonl" "$tmp/log.jsonl" >/dev/null 2>&1
+boxd machine cp "$VM:agent-state/kukai.db" "$tmp/kukai.db" >/dev/null 2>&1
 
 if [ "${1:-}" != show ]; then
-	python3 - "$tmp/log.jsonl" "${1:-20}" <<'PY'
-import json, sys
-turns = [json.loads(l) for l in open(sys.argv[1]) if json.loads(l).get("kind") == "turn"]
-for i, t in list(enumerate(turns, 1))[-int(sys.argv[2]):]:
-    who = t.get("sender", "?")
-    ms = (t.get("ms") or 0) / 1000
-    tok = (t.get("context_tokens") or 0) // 1000
-    flag = " ERR" if t.get("error") else ""
-    msg = " ".join((t.get("message") or "").split())[:72]
-    print(f'{i:>4}  {t["t"][5:16].replace("T"," ")}  {who:<8} {ms:>5.1f}s  {tok:>4}k{flag}  {msg}')
+	python3 - "$tmp/kukai.db" "${1:-20}" <<'PY'
+import sqlite3, sys
+con = sqlite3.connect(sys.argv[1])
+rows = con.execute("SELECT rowid, t, sender, ms, context_tokens, error, message FROM turns ORDER BY rowid DESC LIMIT ?", (int(sys.argv[2]),)).fetchall()
+for rowid, t, who, ms, tok, err, msg in reversed(rows):
+    flag = " ERR" if err else ""
+    clean = " ".join((msg or "").split())[:72]
+    print(f'{rowid:>4}  {t[5:16].replace("T"," ")}  {who:<8} {(ms or 0)/1000:>5.1f}s  {(tok or 0)//1000:>4}k{flag}  {clean}')
 PY
 	exit 0
 fi
 
 n="${2:?usage: agent/trace show <n>}"
-python3 - "$tmp/log.jsonl" "$n" <<'PY'
-import json, sys
-turns = [json.loads(l) for l in open(sys.argv[1]) if json.loads(l).get("kind") == "turn"]
-t = turns[int(sys.argv[2]) - 1]
-print(f'== turn {sys.argv[2]}  {t["t"]}  from={t.get("sender")}  {(t.get("ms") or 0)/1000:.1f}s  ctx={t.get("context_tokens",0)} tok  conv={t.get("conversation_id")}')
-if t.get("steps"):
-    print(f'   steps: {" → ".join(t["steps"])}')
+python3 - "$tmp/kukai.db" "$n" <<'PY'
+import json, sqlite3, sys
+con = sqlite3.connect(sys.argv[1])
+row = con.execute("SELECT rowid, t, sender, stream, ms, context_tokens, conversation_id, steps_json, message, reply, error FROM turns WHERE rowid = ?", (int(sys.argv[2]),)).fetchone()
+if not row:
+    sys.exit(f"turn {sys.argv[2]} not found")
+rowid, t, who, stream, ms, tok, conv, steps_json, msg, rep, err = row
+print(f'== turn {rowid}  {t}  from={who}  stream={stream or "-"}  {(ms or 0)/1000:.1f}s  ctx={tok or 0} tok  conv={conv}')
+steps = json.loads(steps_json or "[]")
+if steps:
+    print(f'   steps: {" → ".join(steps)}')
 print("\n-- message --")
-print(t.get("message", ""))
+print(msg or "")
 print("\n-- reply --")
-print(t.get("reply", "(none)"))
-if t.get("error"):
+print(rep or "(none)")
+if err:
     print("\n-- error --")
-    print(t["error"])
+    print(err)
 PY

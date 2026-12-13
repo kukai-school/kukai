@@ -10,10 +10,44 @@ export type GuideEntry = {
 	role: GuideRole;
 };
 
+export const GEMINI_TTS_VOICES = [
+	"Puck",
+	"Aoede",
+	"Charon",
+	"Kore",
+	"Zephyr",
+	"Fenrir",
+	"Sulafat",
+	"Leda",
+	"Orus",
+	"Achernar",
+	"Achird",
+	"Algenib",
+	"Algieba",
+	"Alnilam",
+	"Autonoe",
+	"Callirrhoe",
+	"Despina",
+	"Enceladus",
+	"Erinome",
+	"Gacrux",
+	"Iapetus",
+	"Laomedeia",
+	"Pulcherrima",
+	"Rasalgethi",
+	"Sadachbia",
+	"Sadaltager",
+	"Schedar",
+	"Umbriel",
+	"Vindemiatrix",
+	"Zubenelgenubi",
+] as const;
+
 export type InstanceConfig = {
 	companion: {
 		name: string;
 		voice: string;
+		voice_style?: string;
 	};
 	learner: {
 		id: string;
@@ -56,6 +90,7 @@ export function loadConfig(stateDir: string): InstanceConfig {
 
 	const envShare = process.env.KUKAI_SHARE_URL ?? process.env.TIMABOT_SHARE_URL;
 	const envVoice = process.env.KUKAI_TTS_VOICE ?? process.env.TIMABOT_TTS_VOICE;
+	const envVoiceStyle = process.env.KUKAI_TTS_STYLE;
 	const envLangs = process.env.KUKAI_LANGUAGES
 		? process.env.KUKAI_LANGUAGES.split(",").map((s) => s.trim()).filter(Boolean)
 		: undefined;
@@ -98,6 +133,7 @@ export function loadConfig(stateDir: string): InstanceConfig {
 		companion: {
 			name: process.env.KUKAI_COMPANION_NAME ?? raw.companion?.name ?? "Kukai",
 			voice: envVoice ?? raw.companion?.voice ?? "Puck",
+			voice_style: envVoiceStyle ?? raw.companion?.voice_style ?? "Warm, curious, lively conversational pace",
 		},
 		learner,
 		guides,

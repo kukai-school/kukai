@@ -9,7 +9,6 @@
 import { type Subprocess } from "bun";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import {
-	appendFileSync,
 	existsSync,
 	mkdirSync,
 	readdirSync,
@@ -20,8 +19,9 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { extname, join, resolve } from "node:path";
-import { loadConfig, primaryGuide } from "./config.ts";
-import { atomicWriteFileSync, readTailUtf8 } from "./fs-utils.ts";
+import { GEMINI_TTS_VOICES, loadConfig, primaryGuide, saveConfig } from "./config.ts";
+import { KukaiDB } from "./db.ts";
+import { atomicWriteFileSync } from "./fs-utils.ts";
 import { GraphStore } from "./graph.ts";
 import {
 	appendNudgeSeed,
@@ -68,9 +68,10 @@ const LEARNER_TOKEN = process.env.LEARNER_TOKEN ?? process.env.CHILD_TOKEN ?? pr
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? "";
 const MAIN_MODEL = process.env.KUKAI_MODEL ?? process.env.TIMABOT_MODEL ?? "gemini-4-hydrogen-low";
 const REFLECT_MODEL = process.env.KUKAI_REFLECT_MODEL ?? MAIN_MODEL;
-const STT_MODEL = process.env.KUKAI_STT_MODEL ?? process.env.TIMABOT_STT_MODEL ?? "gemini-2.5-flash";
-const TTS_MODEL = process.env.KUKAI_TTS_MODEL ?? process.env.TIMABOT_TTS_MODEL ?? "gemini-2.5-flash-preview-tts";
-const TTS_VOICE = CONFIG.companion.voice;
+const STT_MODEL = process.env.KUKAI_STT_MODEL ?? process.env.TIMABOT_STT_MODEL ?? "gemini-3.8-flash";
+const TTS_MODEL = process.env.KUKAI_TTS_MODEL ?? process.env.TIMABOT_TTS_MODEL ?? "gemini-3.8-flash-tts";
+let currentVoice = CONFIG.companion.voice;
+let currentVoiceStyle = CONFIG.companion.voice_style ?? "Warm, curious, lively conversational pace";
 const IMAGE_MODEL = process.env.KUKAI_IMAGE_MODEL ?? process.env.TIMABOT_IMAGE_MODEL ?? "gemini-nano-banana-3";
 const MAX_CONTEXT = Number(process.env.KUKAI_MAX_CONTEXT ?? process.env.TIMABOT_MAX_CONTEXT ?? 120_000);
 const INTERNAL_TOKEN = randomBytes(24).toString("hex");
@@ -80,6 +81,7 @@ ensurePhilosophyFile(STATE, REPO);
 ensureLearnerProfileFile(STATE);
 ensureNudgeSeedsFile(STATE);
 const graphStore = new GraphStore(STATE);
+const db = new KukaiDB(STATE);
 
 if (!existsSync(join(MEMORY_DIR, "MEMORY.md"))) {
 	const agePart = CONFIG.learner.age ? ` (${CONFIG.learner.age} years old)` : "";
@@ -96,11 +98,11 @@ if (!GUIDE_TOKEN && !LEARNER_TOKEN) {
 	process.exit(1);
 }
 
-// ---------- logging ----------
+// ---------- structured SQLite logging (kukai.db) ----------
 
-const LOG_FILE = join(STATE, "log.jsonl");
 const log = (event: Record<string, unknown>) => {
-	appendFileSync(LOG_FILE, JSON.stringify({ t: new Date().toISOString(), ...event }) + "\n");
+	const kind = typeof event.kind === "string" ? event.kind : "event";
+	db.insertEvent(kind, event);
 };
 
 // ---------- session state (with auto-rollover past MAX_CONTEXT) ----------
@@ -300,19 +302,7 @@ function listProjects(): { slug: string; url: string; updated_at: string }[] {
 }
 
 function recentHistory(limit = 30): Array<{ t: string; sender: string; message: string; reply: string }> {
-	const tail = readTailUtf8(LOG_FILE, 128 * 1024);
-	if (!tail) return [];
-	const lines = tail.trim().split("\n").filter(Boolean);
-	const out: Array<{ t: string; sender: string; message: string; reply: string }> = [];
-	for (const line of lines.slice(-200)) {
-		try {
-			const e = JSON.parse(line);
-			if (e.kind === "turn" && typeof e.message === "string") {
-				out.push({ t: e.t, sender: e.sender ?? CONFIG.learner.id, message: e.message, reply: e.reply ?? "" });
-			}
-		} catch {}
-	}
-	return out.slice(-limit);
+	return db.recentTurns(limit).map((r) => ({ t: r.t, sender: r.sender, message: r.message, reply: r.reply }));
 }
 
 async function drain() {
@@ -419,17 +409,18 @@ async function drain() {
 			authOk = true;
 		}
 
-		log({
-			kind: "turn",
-			turn_id: item.id,
+		db.insertTurn({
+			id: item.id,
+			t: new Date().toISOString(),
 			sender: item.sender,
 			stream: item.stream ?? null,
 			message: item.message,
 			reply,
 			ms,
 			conversation_id: r?.conversation_id ?? null,
-			usage,
 			context_tokens: contextTokens,
+			input_tokens: usage.input_tokens ?? 0,
+			output_tokens: usage.output_tokens ?? 0,
 			steps: res.stepTypes,
 			code: res.code,
 			error: errMsg,
@@ -555,13 +546,17 @@ async function geminiTranscribe(audioBytes: Uint8Array, mimeType: string): Promi
 const ttsCache = new Map<string, Buffer>();
 const ttsInflight = new Map<string, Promise<Buffer>>();
 
-async function geminiSpeakCached(text: string, voice = TTS_VOICE): Promise<{ wav: Buffer; cached: boolean }> {
-	const key = `${voice}:${text}`;
+async function geminiSpeakCached(
+	text: string,
+	voice = currentVoice,
+	style = currentVoiceStyle,
+): Promise<{ wav: Buffer; cached: boolean }> {
+	const key = `${voice}:${style}:${text}`;
 	const hit = ttsCache.get(key);
 	if (hit) return { wav: hit, cached: true };
 	const pending = ttsInflight.get(key);
 	if (pending) return { wav: await pending, cached: true };
-	const p = geminiSpeak(text, voice)
+	const p = geminiSpeak(text, voice, style)
 		.then((wav) => {
 			ttsCache.set(key, wav);
 			if (ttsCache.size > 24) ttsCache.delete(ttsCache.keys().next().value!);
@@ -572,8 +567,9 @@ async function geminiSpeakCached(text: string, voice = TTS_VOICE): Promise<{ wav
 	return { wav: await p, cached: false };
 }
 
-async function geminiSpeak(text: string, voice = TTS_VOICE): Promise<Buffer> {
+async function geminiSpeak(text: string, voice = currentVoice, style = currentVoiceStyle): Promise<Buffer> {
 	if (!GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured on server");
+	const styleCue = style ? `Delivery style: ${style}. ` : "";
 	let lastErr = "Gemini TTS failed";
 	for (let attempt = 1; attempt <= 2; attempt++) {
 		const res = await fetch(
@@ -586,7 +582,7 @@ async function geminiSpeak(text: string, voice = TTS_VOICE): Promise<Buffer> {
 						{
 							parts: [
 								{
-									text: `Read the following text aloud verbatim in its original language without translating, adding, or answering anything:\n\n${text}`,
+									text: `${styleCue}Read the following text aloud verbatim in its original language without translating, adding, or answering anything:\n\n${text}`,
 								},
 							],
 						},
@@ -901,7 +897,35 @@ Bun.serve({
 				memory: existsSync(memoryPath) ? readFileSync(memoryPath, "utf8") : "",
 				digests: readRecentDigests(STATE),
 				guardrails: CONFIG.guardrails,
+				today_minutes: db.todayActiveMinutes(CONFIG.learner.id),
+				voice: {
+					current: currentVoice,
+					style: currentVoiceStyle,
+					model: TTS_MODEL,
+					available: GEMINI_TTS_VOICES,
+				},
 			});
+		}
+
+		if (url.pathname === "/api/guide/voice" && req.method === "POST") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			if (typeof body?.voice === "string" && body.voice.trim()) {
+				const v = body.voice.trim();
+				if (!(GEMINI_TTS_VOICES as readonly string[]).includes(v)) {
+					return jsonRes({ error: `Unknown Gemini TTS voice: ${v}` }, 400);
+				}
+				currentVoice = v;
+				CONFIG.companion.voice = v;
+			}
+			if (typeof body?.voice_style === "string") {
+				currentVoiceStyle = body.voice_style.trim().slice(0, 240);
+				CONFIG.companion.voice_style = currentVoiceStyle;
+			}
+			saveConfig(STATE, CONFIG);
+			ttsCache.clear();
+			log({ kind: "voice_update", voice: currentVoice, voice_style: currentVoiceStyle });
+			return jsonRes({ ok: true, voice: currentVoice, voice_style: currentVoiceStyle });
 		}
 
 		if (url.pathname === "/api/guide/profile" && req.method === "POST") {
@@ -989,8 +1013,9 @@ Bun.serve({
 				const body = (await req.json().catch(() => null)) as any;
 				const text = String(body?.text ?? "").trim();
 				if (!text) return jsonRes({ error: "empty text" }, 400);
-				const voice = typeof body?.voice === "string" && body.voice ? body.voice : TTS_VOICE;
-				const { wav, cached } = await geminiSpeakCached(text.slice(0, 2000), voice);
+				const voice = typeof body?.voice === "string" && body.voice ? body.voice : currentVoice;
+				const style = typeof body?.voice_style === "string" ? body.voice_style : currentVoiceStyle;
+				const { wav, cached } = await geminiSpeakCached(text.slice(0, 2000), voice, style);
 				const ms = Date.now() - started;
 				log({ kind: "tts", model: TTS_MODEL, voice, chars: text.length, ms, bytes: wav.length, cached });
 				return new Response(wav, {
@@ -1013,6 +1038,20 @@ Bun.serve({
 					{
 						error: `${CONFIG.companion.name} is resting during quiet hours (${CONFIG.guardrails.quiet_hours}). Let's pick up again tomorrow!`,
 						quiet_hours: true,
+					},
+					403,
+				);
+			}
+			if (
+				role === "learner" &&
+				typeof CONFIG.guardrails.daily_minutes === "number" &&
+				CONFIG.guardrails.daily_minutes > 0 &&
+				db.todayActiveMinutes(CONFIG.learner.id) >= CONFIG.guardrails.daily_minutes
+			) {
+				return jsonRes(
+					{
+						error: `Great session today! You've reached today's ${CONFIG.guardrails.daily_minutes}-minute rhythm budget — let's pick up again tomorrow.`,
+						daily_limit: true,
 					},
 					403,
 				);
