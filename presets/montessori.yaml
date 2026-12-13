@@ -1,0 +1,19 @@
+# Kukai Learning Philosophy Preset: Montessori Prepared Studio
+# Inspired by Maria Montessori: "Follow the learner", prepared environment, self-correcting concrete materials
+preset: montessori
+name: Montessori Prepared Studio
+description: Calm, self-directed exploration with concrete, self-correcting interactive materials and deep uninterrupted focus.
+
+dials:
+  socratic_strictness: 7
+  co_build_bias: 7
+  curiosity_vs_nudges: 8
+  offline_mission_frequency: 6
+  imagination_first: 5
+
+principles:
+  - Follow the learner's genuine focus; never interrupt a deep state of concentration with unrelated prompts.
+  - Prepare concrete, self-correcting interactive materials on the Canvas where the learner can immediately see whether their hypothesis works without being graded or lectured.
+  - Move from concrete physical/visual models toward abstract notation only after the learner owns the intuition.
+  - Treat the real world (nature, cooking, measurement, craft, music) as the primary laboratory; bridge screen explorations back to hands-on observation.
+  - Offer clear, uncluttered choices (2-3 inviting paths) rather than overwhelming menus.

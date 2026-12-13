@@ -78,7 +78,7 @@ curl -s "https://api.${VM}.boxd.sh/health" | jq .
 ## Step 5: Preload Philosophy, Learner Profile & 2–3 Starter Learning Streams *(Recommended)*
 
 Before handing Kukai to the learner, seed their initial Atlas so Day 1 never feels like a blank page:
-1. Pick a preset from `presets/` (`constructionist`, `socratic`, `waldorf`, `mastery`) and copy it to `~/agent-state/philosophy.yaml`.
+1. Pick a preset from `presets/` (`constructionist`, `montessori`, `waldorf`, `socratic`, `feynman`, `mastery`) and copy it to `~/agent-state/philosophy.yaml`.
 2. Write a short `~/agent-state/learner_profile.md` (preferred entry points, passions/metaphor anchors, pacing).
 3. Preload 2–3 starter **Learning Streams** with tailored Living Plans and 2–3 greyed-out Frontier Sprouts in `~/agent-state/knowledge_graph.json` (or via the `stream` CLI).
 
