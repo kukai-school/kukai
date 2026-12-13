@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#F6F6F3"/>
+  <!-- Bauhaus modular K: charcoal stem, cobalt upper arm, marigold lower wedge, coral spark -->
+  <rect x="14" y="13" width="11" height="38" rx="2.5" fill="#18181B"/>
+  <path d="M27 32L43 13H51L35 32H27Z" fill="#2563EB"/>
+  <path d="M27 32H37L50 51H38L27 35V32Z" fill="#EAB308"/>
+  <circle cx="48" cy="24" r="4.5" fill="#EF4444"/>
+</svg>

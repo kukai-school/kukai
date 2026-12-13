@@ -692,6 +692,15 @@ Bun.serve({
 			return new Response(`${CONFIG.companion.name} API`, { headers: { "content-type": "text/plain" } });
 		}
 
+		if (url.pathname === "/logo.svg" && req.method === "GET") {
+			const logoPath = join(REPO, "agent/logo.svg");
+			if (existsSync(logoPath)) {
+				return new Response(Bun.file(logoPath), {
+					headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=3600" },
+				});
+			}
+		}
+
 		// Everything below requires LEARNER_TOKEN or GUIDE_TOKEN
 		const role = getAuthRole(req, url);
 		if (!role) return jsonRes({ error: "unauthorized" }, 401);
