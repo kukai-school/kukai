@@ -7,7 +7,7 @@
 // All instance-specific state (config, philosophy, nudge seeds, knowledge graph, memory, logs) lives in ~/agent-state/.
 
 import { type Subprocess } from "bun";
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import {
 	appendFileSync,
 	existsSync,
@@ -21,6 +21,7 @@ import {
 import { hostname } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { loadConfig, primaryGuide } from "./config.ts";
+import { atomicWriteFileSync, readTailUtf8 } from "./fs-utils.ts";
 import { GraphStore } from "./graph.ts";
 import {
 	appendNudgeSeed,
@@ -113,13 +114,25 @@ type SessionState = {
 };
 
 const SESSION_FILE = join(STATE, "session.json");
-let session: SessionState = existsSync(SESSION_FILE)
-	? JSON.parse(readFileSync(SESSION_FILE, "utf8"))
-	: { conversation_id: null, turns: 0, last_context_tokens: 0, handoff: [], updated_at: new Date().toISOString() };
+function loadJsonSafe<T>(path: string, fallback: T): T {
+	if (!existsSync(path)) return fallback;
+	try {
+		return JSON.parse(readFileSync(path, "utf8")) as T;
+	} catch {
+		return fallback;
+	}
+}
+let session: SessionState = loadJsonSafe<SessionState>(SESSION_FILE, {
+	conversation_id: null,
+	turns: 0,
+	last_context_tokens: 0,
+	handoff: [],
+	updated_at: new Date().toISOString(),
+});
 
 const saveSession = () => {
 	session.updated_at = new Date().toISOString();
-	writeFileSync(SESSION_FILE, JSON.stringify(session, null, 2));
+	atomicWriteFileSync(SESSION_FILE, JSON.stringify(session, null, 2));
 };
 
 // ---------- canvas state ----------
@@ -133,13 +146,15 @@ type CanvasState = {
 };
 
 const CANVAS_FILE = join(CANVAS_DIR, "current.json");
-let currentCanvas: CanvasState = existsSync(CANVAS_FILE)
-	? JSON.parse(readFileSync(CANVAS_FILE, "utf8"))
-	: { kind: "empty", title: "", updated_at: new Date().toISOString() };
+let currentCanvas: CanvasState = loadJsonSafe<CanvasState>(CANVAS_FILE, {
+	kind: "empty",
+	title: "",
+	updated_at: new Date().toISOString(),
+});
 
 const saveCanvas = (next: CanvasState) => {
 	currentCanvas = next;
-	writeFileSync(CANVAS_FILE, JSON.stringify(currentCanvas, null, 2));
+	atomicWriteFileSync(CANVAS_FILE, JSON.stringify(currentCanvas, null, 2));
 };
 
 // ---------- SSE broadcast ----------
@@ -162,19 +177,38 @@ function broadcast(event: Record<string, unknown>) {
 
 type AuthRole = "guide" | "learner";
 
+function safeEqual(a: string, b: string): boolean {
+	if (!a || !b) return false;
+	const ba = Buffer.from(a);
+	const bb = Buffer.from(b);
+	if (ba.length !== bb.length) return false;
+	return timingSafeEqual(ba, bb);
+}
+
 function getAuthRole(req: Request, url: URL): AuthRole | null {
 	const auth = req.headers.get("authorization") ?? "";
 	const tok = auth.startsWith("Bearer ") ? auth.slice(7).trim() : (url.searchParams.get("token") ?? "");
 	if (!tok) return null;
-	if (GUIDE_TOKEN && tok === GUIDE_TOKEN) return "guide";
-	if (LEARNER_TOKEN && tok === LEARNER_TOKEN) return "learner";
+	if (safeEqual(tok, GUIDE_TOKEN)) return "guide";
+	if (safeEqual(tok, LEARNER_TOKEN)) return "learner";
 	return null;
 }
 
 function isInternalAuthorized(req: Request, ip: string): boolean {
 	const isLoopback = ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
 	const tok = req.headers.get("x-kukai-internal-token") ?? req.headers.get("x-timabot-internal-token") ?? "";
-	return isLoopback && tok === INTERNAL_TOKEN;
+	return isLoopback && safeEqual(tok, INTERNAL_TOKEN);
+}
+
+function isInQuietHours(spec?: string, now = new Date()): boolean {
+	if (!spec) return false;
+	const m = spec.trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+	if (!m) return false;
+	const start = Number(m[1]) * 60 + Number(m[2]);
+	const end = Number(m[3]) * 60 + Number(m[4]);
+	const cur = now.getHours() * 60 + now.getMinutes();
+	if (start === end) return false;
+	return start < end ? cur >= start && cur < end : cur >= start || cur < end;
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -208,6 +242,7 @@ let authOk = true;
 let turnsSinceReflect = 0;
 let reflectTimer: ReturnType<typeof setTimeout> | null = null;
 let reflecting = false;
+let contextDirty = false;
 
 function scheduleIdleReflection() {
 	if (reflectTimer) clearTimeout(reflectTimer);
@@ -227,6 +262,7 @@ async function triggerReflection(reason: string): Promise<{ ok: boolean; digest:
 		const res = await runReflectionPass({
 			repoDir: REPO,
 			stateDir: STATE,
+			companionName: CONFIG.companion.name,
 			internalToken: INTERNAL_TOKEN,
 			apiPort: API_PORT,
 			shareUrl: SHARE_URL,
@@ -264,8 +300,9 @@ function listProjects(): { slug: string; url: string; updated_at: string }[] {
 }
 
 function recentHistory(limit = 30): Array<{ t: string; sender: string; message: string; reply: string }> {
-	if (!existsSync(LOG_FILE)) return [];
-	const lines = readFileSync(LOG_FILE, "utf8").trim().split("\n").filter(Boolean);
+	const tail = readTailUtf8(LOG_FILE, 128 * 1024);
+	if (!tail) return [];
+	const lines = tail.trim().split("\n").filter(Boolean);
 	const out: Array<{ t: string; sender: string; message: string; reply: string }> = [];
 	for (const line of lines.slice(-200)) {
 		try {
@@ -287,7 +324,18 @@ async function drain() {
 	const isNewSession = !session.conversation_id;
 	const streamAttr = item.stream ? ` stream="${item.stream}"` : "";
 	const tagged = `<message from="${item.sender}"${streamAttr} time="${new Date().toISOString()}">\n${item.message}\n</message>`;
-	const prompt = (isNewSession ? buildNewSessionNote() : "") + tagged;
+	let prefix = "";
+	if (isNewSession) {
+		prefix = buildNewSessionNote();
+		contextDirty = false;
+	} else if (contextDirty) {
+		contextDirty = false;
+		const phil = readPhilosophy(STATE, REPO);
+		prefix =
+			`<guide_update>\nGuide updated instance settings mid-session. Active philosophy (${phil.preset}):\n` +
+			`${phil.yaml.trim()}\n\nLearner profile:\n${readLearnerProfile(STATE).trim()}\n\nNudge seeds:\n${readNudgeSeeds(STATE).trim()}\n</guide_update>\n\n`;
+	}
+	const prompt = prefix + tagged;
 
 	broadcast({ type: "turn_start", turn_id: item.id, sender: item.sender, message: item.message, stream: item.stream });
 
@@ -747,6 +795,18 @@ Bun.serve({
 			}
 		}
 
+		if (url.pathname === "/manifest.json" && req.method === "GET") {
+			return jsonRes({
+				name: `${CONFIG.companion.name} Studio`,
+				short_name: CONFIG.companion.name,
+				start_url: "/",
+				display: "standalone",
+				background_color: "#F6F6F3",
+				theme_color: "#F6F6F3",
+				icons: [{ src: "/logo.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
+			});
+		}
+
 		// Everything below requires LEARNER_TOKEN or GUIDE_TOKEN
 		const role = getAuthRole(req, url);
 		if (!role) return jsonRes({ error: "unauthorized" }, 401);
@@ -850,6 +910,7 @@ Bun.serve({
 			const content = String(body?.learner_profile ?? "").trim();
 			if (!content) return jsonRes({ error: "empty learner_profile" }, 400);
 			writeLearnerProfile(STATE, content);
+			contextDirty = true;
 			log({ kind: "learner_profile_update" });
 			return jsonRes({ ok: true, learner_profile: readLearnerProfile(STATE) });
 		}
@@ -867,6 +928,7 @@ Bun.serve({
 			if (!seed) return jsonRes({ error: "empty seed" }, 400);
 			const stream = typeof body?.stream === "string" && body.stream.trim() ? body.stream.trim() : undefined;
 			const updated = appendNudgeSeed(STATE, seed, stream, GUIDE.name);
+			contextDirty = true;
 			log({ kind: "nudge_seed", seed, stream: stream ?? null, by: GUIDE.id });
 			return jsonRes({ ok: true, nudge_seeds: updated });
 		}
@@ -877,11 +939,13 @@ Bun.serve({
 			try {
 				if (typeof body?.preset === "string" && body.preset.trim()) {
 					const yaml = applyPreset(STATE, REPO, body.preset.trim());
+					contextDirty = true;
 					log({ kind: "philosophy_preset", preset: body.preset.trim() });
 					return jsonRes({ ok: true, preset: body.preset.trim(), yaml });
 				}
 				if (typeof body?.yaml === "string" && body.yaml.trim()) {
 					writePhilosophyYaml(STATE, body.yaml);
+					contextDirty = true;
 					const phil = readPhilosophy(STATE, REPO);
 					log({ kind: "philosophy_update", preset: phil.preset });
 					return jsonRes({ ok: true, ...phil });
@@ -944,6 +1008,15 @@ Bun.serve({
 		}
 
 		if (url.pathname === "/api/chat" && req.method === "POST") {
+			if (role === "learner" && isInQuietHours(CONFIG.guardrails.quiet_hours)) {
+				return jsonRes(
+					{
+						error: `${CONFIG.companion.name} is resting during quiet hours (${CONFIG.guardrails.quiet_hours}). Let's pick up again tomorrow!`,
+						quiet_hours: true,
+					},
+					403,
+				);
+			}
 			const body = (await req.json().catch(() => null)) as any;
 			const message = String(body?.message ?? "").trim();
 			if (!message) return jsonRes({ error: "empty message" }, 400);
@@ -982,8 +1055,9 @@ Bun.serve({
 
 		if (url.pathname.startsWith("/api/canvas/") && req.method === "GET") {
 			const name = url.pathname.slice("/api/canvas/".length).replace(/[^a-zA-Z0-9._-]/g, "");
+			if (!name || name.startsWith(".") || name.includes("..")) return new Response("Forbidden", { status: 403 });
 			const filePath = join(CANVAS_DIR, name);
-			if (!name || !existsSync(filePath)) return new Response("Not found", { status: 404 });
+			if (!existsSync(filePath)) return new Response("Not found", { status: 404 });
 			return new Response(Bun.file(filePath), {
 				headers: {
 					"content-type": mimeFor(filePath),
@@ -995,8 +1069,9 @@ Bun.serve({
 
 		if (url.pathname.startsWith("/api/media/") && req.method === "GET") {
 			const name = url.pathname.slice("/api/media/".length).replace(/[^a-zA-Z0-9._-]/g, "");
+			if (!name || name.startsWith(".") || name.includes("..")) return new Response("Forbidden", { status: 403 });
 			const filePath = join(MEDIA_DIR, name);
-			if (!name || !existsSync(filePath)) return new Response("Not found", { status: 404 });
+			if (!existsSync(filePath)) return new Response("Not found", { status: 404 });
 			return new Response(Bun.file(filePath), {
 				headers: {
 					"content-type": mimeFor(filePath),

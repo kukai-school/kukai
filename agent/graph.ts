@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { atomicWriteFileSync } from "./fs-utils.ts";
 
 export type LearningStream = {
 	id: string;
@@ -37,7 +38,8 @@ export type KnowledgeGraph = {
 	updated_at: string;
 };
 
-const PALETTE = ["#6ea8fe", "#4ade80", "#f59e0b", "#c084fc", "#f472b6", "#38bdf8", "#fb7185"];
+// Bauhaus Workshop stream track palette (Cobalt, Mint, Marigold, Violet, Coral)
+const PALETTE = ["#2563EB", "#10B981", "#EAB308", "#8B5CF6", "#EF4444"];
 
 function slugify(raw: string): string {
 	return raw
@@ -72,13 +74,13 @@ export class GraphStore {
 			edges: [],
 			updated_at: new Date().toISOString(),
 		};
-		writeFileSync(this.file, JSON.stringify(empty, null, 2) + "\n");
+		atomicWriteFileSync(this.file, JSON.stringify(empty, null, 2) + "\n");
 		return empty;
 	}
 
 	private save(): void {
 		this.graph.updated_at = new Date().toISOString();
-		writeFileSync(this.file, JSON.stringify(this.graph, null, 2) + "\n");
+		atomicWriteFileSync(this.file, JSON.stringify(this.graph, null, 2) + "\n");
 	}
 
 	get(): KnowledgeGraph {
@@ -108,7 +110,7 @@ export class GraphStore {
 		}
 		const stream: LearningStream = {
 			id,
-			title: input.title,
+			title: input.title || id,
 			emoji: input.emoji || "✨",
 			color: input.color || PALETTE[this.graph.streams.length % PALETTE.length],
 			description: input.description,

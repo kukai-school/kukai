@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta id="themeColorMeta" name="theme-color" content="#F6F6F3" />
+  <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <title>Kukai Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -777,24 +778,29 @@
         const box = document.createElement("div");
         box.className = "constellation-box";
         box.innerHTML = "<h4>Knowledge Constellation</h4>";
-        const w = 720, h = Math.max(240, streams.length * 90 + 60);
+        const cols = 5;
+        const w = 720;
+        const streamColor = Object.fromEntries(streams.map((s) => [s.id, s.color || "#2563EB"]));
+        const pos = {};
+        let curY = 52;
+        streams.forEach((s) => {
+          const sNodes = nodes.filter((n) => n.stream_id === s.id);
+          const rows = Math.max(1, Math.ceil(sNodes.length / cols));
+          sNodes.forEach((n, ni) => {
+            const col = ni % cols;
+            const row = Math.floor(ni / cols);
+            const x = 68 + col * 145;
+            const y = curY + row * 74 + (col % 2 === 0 ? -10 : 12);
+            pos[n.id] = { x, y, n };
+          });
+          curY += rows * 78 + 18;
+        });
+        const h = Math.max(220, curY + 20);
         const svgNS = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(svgNS, "svg");
         svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
         svg.style.width = "100%";
         svg.style.height = "auto";
-
-        const streamColor = Object.fromEntries(streams.map((s) => [s.id, s.color || "#2563EB"]));
-        const pos = {};
-        streams.forEach((s, si) => {
-          const sNodes = nodes.filter((n) => n.stream_id === s.id);
-          const yBase = 52 + si * 88;
-          sNodes.forEach((n, ni) => {
-            const x = 60 + ((ni * 135) % (w - 120));
-            const y = yBase + (ni % 2 === 0 ? -14 : 18);
-            pos[n.id] = { x, y, n };
-          });
-        });
 
         for (const e of edges) {
           const a = pos[e.from], b = pos[e.to];

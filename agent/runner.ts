@@ -23,30 +23,21 @@ export type RunnerTurnResult = {
 	stepTypes: string[];
 };
 
-export async function runAgyTurn(input: RunnerTurnInput): Promise<RunnerTurnResult> {
-	const args = [
-		"agy",
-		"-p",
-		input.promptText,
-		"--model",
-		input.model,
-		"--output-format",
-		"stream-json",
-		"--dangerously-skip-permissions",
-		...(input.resumeId ? ["--resume", input.resumeId] : []),
-	];
-
+export function buildSubprocessEnv(opts: {
+	internalToken: string;
+	apiPort: number;
+	shareUrl: string;
+	turnId?: string;
+}): Record<string, string | undefined> {
 	const env: Record<string, string | undefined> = {
 		...process.env,
-		KUKAI_INTERNAL_TOKEN: input.internalToken,
-		KUKAI_API_URL: `http://127.0.0.1:${input.apiPort}`,
-		KUKAI_SHARE_URL: input.shareUrl,
-		KUKAI_TURN_ID: input.turnId,
-		// Backwards-compatible aliases for existing CLI helpers
-		TIMABOT_INTERNAL_TOKEN: input.internalToken,
-		TIMABOT_API_URL: `http://127.0.0.1:${input.apiPort}`,
-		TIMABOT_SHARE_URL: input.shareUrl,
-		TIMABOT_TURN_ID: input.turnId,
+		KUKAI_INTERNAL_TOKEN: opts.internalToken,
+		KUKAI_API_URL: `http://127.0.0.1:${opts.apiPort}`,
+		KUKAI_SHARE_URL: opts.shareUrl,
+		TIMABOT_INTERNAL_TOKEN: opts.internalToken,
+		TIMABOT_API_URL: `http://127.0.0.1:${opts.apiPort}`,
+		TIMABOT_SHARE_URL: opts.shareUrl,
+		...(opts.turnId ? { KUKAI_TURN_ID: opts.turnId, TIMABOT_TURN_ID: opts.turnId } : {}),
 	};
 
 	// Never leak user-facing auth tokens or GEMINI_API_KEY into the agy subprocess
@@ -60,6 +51,28 @@ export async function runAgyTurn(input: RunnerTurnInput): Promise<RunnerTurnResu
 	delete env.TIM_TOKEN;
 	delete env.GEMINI_API_KEY;
 	delete env.GOOGLE_API_KEY;
+	return env;
+}
+
+export async function runAgyTurn(input: RunnerTurnInput): Promise<RunnerTurnResult> {
+	const args = [
+		"agy",
+		"-p",
+		input.promptText,
+		"--model",
+		input.model,
+		"--output-format",
+		"stream-json",
+		"--dangerously-skip-permissions",
+		...(input.resumeId ? ["--resume", input.resumeId] : []),
+	];
+
+	const env = buildSubprocessEnv({
+		internalToken: input.internalToken,
+		apiPort: input.apiPort,
+		shareUrl: input.shareUrl,
+		turnId: input.turnId,
+	});
 
 	const proc = spawn(args, { cwd: input.cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
 	input.onSpawn?.(proc);

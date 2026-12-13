@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { atomicWriteFileSync } from "./fs-utils.ts";
 
 export type GuideRole = "self" | "guardian" | "mentor";
 
@@ -61,7 +62,8 @@ export function loadConfig(stateDir: string): InstanceConfig {
 
 	const rawLearner = raw.learner ?? raw.child ?? {};
 	const learnerAge = process.env.KUKAI_LEARNER_AGE ?? process.env.KUKAI_CHILD_AGE;
-	const age = learnerAge ? Number(learnerAge) : rawLearner.age;
+	const parsedAge = learnerAge ? Number(learnerAge) : rawLearner.age;
+	const age = typeof parsedAge === "number" && Number.isFinite(parsedAge) && parsedAge > 0 ? parsedAge : undefined;
 
 	const learner: InstanceConfig["learner"] = {
 		id: (process.env.KUKAI_LEARNER_ID ?? process.env.KUKAI_CHILD_ID ?? rawLearner.id ?? "learner").toLowerCase(),
@@ -113,5 +115,5 @@ export function primaryGuide(cfg: InstanceConfig): GuideEntry {
 }
 
 export function saveConfig(stateDir: string, cfg: InstanceConfig): void {
-	writeFileSync(join(stateDir, "config.json"), JSON.stringify(cfg, null, 2) + "\n");
+	atomicWriteFileSync(join(stateDir, "config.json"), JSON.stringify(cfg, null, 2) + "\n");
 }

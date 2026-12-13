@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { atomicWriteFileSync } from "./fs-utils.ts";
 
 export type PresetSummary = {
 	id: string;
@@ -27,9 +28,9 @@ export function ensurePhilosophyFile(stateDir: string, repoDir: string): string 
 	if (!existsSync(target)) {
 		const def = join(repoDir, "presets", "constructionist.yaml");
 		if (existsSync(def)) {
-			writeFileSync(target, readFileSync(def, "utf8"));
+			atomicWriteFileSync(target, readFileSync(def, "utf8"));
 		} else {
-			writeFileSync(target, "preset: constructionist\nname: Constructionist Studio\n");
+			atomicWriteFileSync(target, "preset: constructionist\nname: Constructionist Studio\n");
 		}
 	}
 	return target;
@@ -47,18 +48,18 @@ export function applyPreset(stateDir: string, repoDir: string, presetId: string)
 	const src = join(repoDir, "presets", `${clean}.yaml`);
 	if (!existsSync(src)) throw new Error(`Unknown preset: ${clean}`);
 	const content = readFileSync(src, "utf8");
-	writeFileSync(join(stateDir, "philosophy.yaml"), content);
+	atomicWriteFileSync(join(stateDir, "philosophy.yaml"), content);
 	return content;
 }
 
 export function writePhilosophyYaml(stateDir: string, yaml: string): void {
-	writeFileSync(join(stateDir, "philosophy.yaml"), yaml.trimEnd() + "\n");
+	atomicWriteFileSync(join(stateDir, "philosophy.yaml"), yaml.trimEnd() + "\n");
 }
 
 export function ensureNudgeSeedsFile(stateDir: string): string {
 	const file = join(stateDir, "nudge_seeds.md");
 	if (!existsSync(file)) {
-		writeFileSync(
+		atomicWriteFileSync(
 			file,
 			"# Nudge Seeds\n\nGentle curiosity seeds from your guide (or yourself). Weave these in naturally when relevant — never force a lecture.\n\n",
 		);
@@ -78,14 +79,14 @@ export function appendNudgeSeed(stateDir: string, seed: string, stream?: string,
 	const line = `- ${date}${tag}${by}: ${seed.trim()}\n`;
 	const current = readFileSync(file, "utf8");
 	const next = current.endsWith("\n") ? current + line : current + "\n" + line;
-	writeFileSync(file, next);
+	atomicWriteFileSync(file, next);
 	return next;
 }
 
 export function ensureLearnerProfileFile(stateDir: string): string {
 	const file = join(stateDir, "learner_profile.md");
 	if (!existsSync(file)) {
-		writeFileSync(
+		atomicWriteFileSync(
 			file,
 			[
 				"# How I Learn Best (Living Learner Profile)",
@@ -108,5 +109,5 @@ export function readLearnerProfile(stateDir: string): string {
 }
 
 export function writeLearnerProfile(stateDir: string, content: string): void {
-	writeFileSync(join(stateDir, "learner_profile.md"), content.trimEnd() + "\n");
+	atomicWriteFileSync(join(stateDir, "learner_profile.md"), content.trimEnd() + "\n");
 }
