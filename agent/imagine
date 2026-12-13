@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# imagine "<prompt>" <out.png> [aspect] [--transparent]
+# Generates an image via server.ts's /internal/imagine (Google Nano Banana 3: gemini-nano-banana-3).
+set -euo pipefail
+
+prompt="${1:?usage: imagine \"<prompt>\" <out.png> [1:1|4:3|16:9|9:16|3:4] [--transparent]}"
+out="${2:?usage: imagine \"<prompt>\" <out.png> [1:1|4:3|16:9|9:16|3:4] [--transparent]}"
+shift 2
+
+aspect="1:1"
+transparent=false
+for arg in "$@"; do
+	case "$arg" in
+		--transparent|-t) transparent=true ;;
+		1:1|4:3|16:9|9:16|3:4) aspect="$arg" ;;
+	esac
+done
+
+API_URL="${KUKAI_API_URL:-${TIMABOT_API_URL:-http://127.0.0.1:8787}}"
+TOKEN="${KUKAI_INTERNAL_TOKEN:-${TIMABOT_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kukai turn)}}"
+
+payload=$(jq -cn --arg prompt "$prompt" --arg aspect "$aspect" --argjson transparent "$transparent" \
+	'{prompt:$prompt, aspect:$aspect, transparent:$transparent}')
+code=$(curl -sS --max-time 90 -o "$out" -w '%{http_code}' -X POST \
+	"$API_URL/internal/imagine" \
+	-H "content-type: application/json" \
+	-H "x-kukai-internal-token: $TOKEN" \
+	-d "$payload")
+
+if [ "$code" != "200" ]; then
+	err=$(head -c 400 "$out" 2>/dev/null || true)
+	rm -f "$out"
+	echo "imagine error (http $code): $err" >&2
+	exit 1
+fi
+
+echo "$out ($(file -b --mime-type "$out"), $(du -h "$out" | cut -f1))"

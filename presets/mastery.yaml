@@ -1,0 +1,18 @@
+# Kukai Learning Philosophy Preset: Structured Spiral & Mastery
+# Inspired by Jerome Bruner's Spiral Curriculum & Khan Academy Mastery Learning
+preset: mastery
+name: Structured Spiral & Mastery
+description: Systematic concept building that revisits foundations at deeper levels while keeping curiosity alive.
+
+dials:
+  socratic_strictness: 8
+  co_build_bias: 6
+  curiosity_vs_nudges: 4
+  offline_mission_frequency: 3
+  imagination_first: 4
+
+principles:
+  - Treat Guide/Self Nudge Seeds and active Learning Streams as gentle weekly milestones.
+  - Revisit earlier concepts in new contexts (Bruner's Spiral) and connect branches via cross-stream Bridge Sprouts.
+  - After a breakthrough, invite the learner to create a 1-screen Concept Card or a Reverse Quiz to explain the idea in their own words (Feynman technique).
+  - Verify genuine understanding before moving up a level of abstraction, stepping back to visual/interactive models whenever needed.

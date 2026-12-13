@@ -1,0 +1,993 @@
+// Kukai HTTP + SSE server. Runs on a persistent boxd VM under Bun (systemd).
+//
+// Two listeners:
+// - API_PORT (8787, proxied as api.<vm>.boxd.sh): authenticated API, SSE live events, media, and Studio UI.
+// - SHARE_PORT (8788, proxied as share.<vm>.boxd.sh): public static server for shareable web creations in ~/public/<slug>/.
+//
+// All instance-specific state (config, philosophy, nudge seeds, knowledge graph, memory, logs) lives in ~/agent-state/.
+
+import { type Subprocess } from "bun";
+import { randomBytes } from "node:crypto";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { hostname } from "node:os";
+import { extname, join, resolve } from "node:path";
+import { loadConfig, primaryGuide } from "./config.ts";
+import { GraphStore } from "./graph.ts";
+import {
+	appendNudgeSeed,
+	applyPreset,
+	ensureNudgeSeedsFile,
+	ensurePhilosophyFile,
+	listPresets,
+	readNudgeSeeds,
+	readPhilosophy,
+	writePhilosophyYaml,
+} from "./philosophy.ts";
+import { runAgyTurn } from "./runner.ts";
+
+const HOME = process.env.HOME!;
+const REPO = process.env.KUKAI_REPO ?? process.env.TIMABOT_REPO ?? resolve(import.meta.dir, "..");
+const STATE = process.env.KUKAI_STATE_DIR ?? join(HOME, "agent-state");
+const MEMORY_DIR = join(STATE, "memory");
+const MEDIA_DIR = join(STATE, "media");
+const CANVAS_DIR = join(STATE, "canvas");
+const PUBLIC_DIR = process.env.KUKAI_PUBLIC_DIR ?? join(HOME, "public");
+const API_PORT = Number(process.env.KUKAI_API_PORT ?? process.env.TIMABOT_API_PORT ?? 8787);
+const SHARE_PORT = Number(process.env.KUKAI_SHARE_PORT ?? process.env.TIMABOT_SHARE_PORT ?? 8788);
+
+for (const d of [STATE, MEMORY_DIR, MEDIA_DIR, CANVAS_DIR, PUBLIC_DIR]) {
+	mkdirSync(d, { recursive: true });
+}
+
+const CONFIG = loadConfig(STATE);
+const GUIDE = primaryGuide(CONFIG);
+const SHARE_URL = CONFIG.urls.share;
+const GUIDE_TOKEN =
+	process.env.GUARDIAN_TOKEN ??
+	process.env.PARENT_TOKEN ??
+	process.env.KUKAI_API_TOKEN ??
+	process.env.GEORGE_TOKEN ??
+	process.env.TIMABOT_API_TOKEN ??
+	"";
+const LEARNER_TOKEN = process.env.LEARNER_TOKEN ?? process.env.CHILD_TOKEN ?? process.env.TIM_TOKEN ?? "";
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? "";
+const MAIN_MODEL = process.env.KUKAI_MODEL ?? process.env.TIMABOT_MODEL ?? "gemini-4-hydrogen-low";
+const STT_MODEL = process.env.KUKAI_STT_MODEL ?? process.env.TIMABOT_STT_MODEL ?? "gemini-2.5-flash";
+const TTS_MODEL = process.env.KUKAI_TTS_MODEL ?? process.env.TIMABOT_TTS_MODEL ?? "gemini-2.5-flash-preview-tts";
+const TTS_VOICE = CONFIG.companion.voice;
+const IMAGE_MODEL = process.env.KUKAI_IMAGE_MODEL ?? process.env.TIMABOT_IMAGE_MODEL ?? "gemini-nano-banana-3";
+const MAX_CONTEXT = Number(process.env.KUKAI_MAX_CONTEXT ?? process.env.TIMABOT_MAX_CONTEXT ?? 120_000);
+const INTERNAL_TOKEN = randomBytes(24).toString("hex");
+const STARTED_AT = Date.now();
+
+ensurePhilosophyFile(STATE, REPO);
+ensureNudgeSeedsFile(STATE);
+const graphStore = new GraphStore(STATE);
+
+if (!existsSync(join(MEMORY_DIR, "MEMORY.md"))) {
+	const agePart = CONFIG.learner.age ? ` (${CONFIG.learner.age} years old)` : "";
+	writeFileSync(
+		join(MEMORY_DIR, "MEMORY.md"),
+		`# ${CONFIG.learner.name}'s Memory\n\n- Name: ${CONFIG.learner.name}${agePart}\n- Languages: ${CONFIG.learner.languages.join(", ")}\n`,
+	);
+}
+if (!existsSync(join(MEMORY_DIR, "journal.md"))) {
+	writeFileSync(join(MEMORY_DIR, "journal.md"), `# ${CONFIG.companion.name} Journal\n\n`);
+}
+if (!GUIDE_TOKEN && !LEARNER_TOKEN) {
+	console.error("missing GUARDIAN_TOKEN/PARENT_TOKEN/KUKAI_API_TOKEN and LEARNER_TOKEN/CHILD_TOKEN");
+	process.exit(1);
+}
+
+// ---------- logging ----------
+
+const LOG_FILE = join(STATE, "log.jsonl");
+const log = (event: Record<string, unknown>) => {
+	appendFileSync(LOG_FILE, JSON.stringify({ t: new Date().toISOString(), ...event }) + "\n");
+};
+
+// ---------- session state (with auto-rollover past MAX_CONTEXT) ----------
+
+type SessionState = {
+	conversation_id: string | null;
+	turns: number;
+	last_context_tokens: number;
+	handoff: string[];
+	updated_at: string;
+};
+
+const SESSION_FILE = join(STATE, "session.json");
+let session: SessionState = existsSync(SESSION_FILE)
+	? JSON.parse(readFileSync(SESSION_FILE, "utf8"))
+	: { conversation_id: null, turns: 0, last_context_tokens: 0, handoff: [], updated_at: new Date().toISOString() };
+
+const saveSession = () => {
+	session.updated_at = new Date().toISOString();
+	writeFileSync(SESSION_FILE, JSON.stringify(session, null, 2));
+};
+
+// ---------- canvas state ----------
+
+type CanvasState = {
+	kind: "empty" | "html" | "image" | "url";
+	title: string;
+	url?: string;
+	shareable?: boolean;
+	updated_at: string;
+};
+
+const CANVAS_FILE = join(CANVAS_DIR, "current.json");
+let currentCanvas: CanvasState = existsSync(CANVAS_FILE)
+	? JSON.parse(readFileSync(CANVAS_FILE, "utf8"))
+	: { kind: "empty", title: "", updated_at: new Date().toISOString() };
+
+const saveCanvas = (next: CanvasState) => {
+	currentCanvas = next;
+	writeFileSync(CANVAS_FILE, JSON.stringify(currentCanvas, null, 2));
+};
+
+// ---------- SSE broadcast ----------
+
+const sseClients = new Set<ReadableStreamDefaultController<Uint8Array>>();
+const encoder = new TextEncoder();
+
+function broadcast(event: Record<string, unknown>) {
+	const payload = encoder.encode(`data: ${JSON.stringify({ t: new Date().toISOString(), ...event })}\n\n`);
+	for (const ctrl of sseClients) {
+		try {
+			ctrl.enqueue(payload);
+		} catch {
+			sseClients.delete(ctrl);
+		}
+	}
+}
+
+// ---------- auth helpers ----------
+
+type AuthRole = "guide" | "learner";
+
+function getAuthRole(req: Request, url: URL): AuthRole | null {
+	const auth = req.headers.get("authorization") ?? "";
+	const tok = auth.startsWith("Bearer ") ? auth.slice(7).trim() : (url.searchParams.get("token") ?? "");
+	if (!tok) return null;
+	if (GUIDE_TOKEN && tok === GUIDE_TOKEN) return "guide";
+	if (LEARNER_TOKEN && tok === LEARNER_TOKEN) return "learner";
+	return null;
+}
+
+function isInternalAuthorized(req: Request, ip: string): boolean {
+	const isLoopback = ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+	const tok = req.headers.get("x-kukai-internal-token") ?? req.headers.get("x-timabot-internal-token") ?? "";
+	return isLoopback && tok === INTERNAL_TOKEN;
+}
+
+const CORS_HEADERS: Record<string, string> = {
+	"access-control-allow-origin": "*",
+	"access-control-allow-headers": "authorization, content-type",
+	"access-control-allow-methods": "GET, POST, OPTIONS",
+};
+
+function jsonRes(body: unknown, status = 200): Response {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: { "content-type": "application/json; charset=utf-8", ...CORS_HEADERS },
+	});
+}
+
+// ---------- turn queue & runner ----------
+
+type QueueItem = {
+	id: string;
+	sender: string;
+	message: string;
+	stream?: string;
+};
+
+const queue: QueueItem[] = [];
+let busy = false;
+let runningProc: Subprocess | null = null;
+let stopped = false;
+let authOk = true;
+
+function buildNewSessionNote(): string {
+	const parts = [
+		"(Start of a new conversation. Follow agent/AGENT.md: read ~/agent-state/config.json, ~/agent-state/philosophy.yaml, ~/agent-state/nudge_seeds.md, ~/agent-state/knowledge_graph.json, ~/agent-state/memory/MEMORY.md, and the last ~30 lines of ~/agent-state/memory/journal.md before answering, and do not mention that the conversation restarted.)",
+	];
+	if (session.handoff.length > 0) {
+		parts.push("Recent turns before rollover:\n" + session.handoff.join("\n"));
+	}
+	return parts.join("\n") + "\n\n";
+}
+
+function listProjects(): { slug: string; url: string; updated_at: string }[] {
+	if (!existsSync(PUBLIC_DIR)) return [];
+	const entries = readdirSync(PUBLIC_DIR, { withFileTypes: true });
+	const out: { slug: string; url: string; updated_at: string }[] = [];
+	for (const e of entries) {
+		if (!e.isDirectory() || e.name.startsWith(".")) continue;
+		const st = statSync(join(PUBLIC_DIR, e.name));
+		out.push({ slug: e.name, url: `${SHARE_URL}/${e.name}/`, updated_at: st.mtime.toISOString() });
+	}
+	return out.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+}
+
+function recentHistory(limit = 30): Array<{ t: string; sender: string; message: string; reply: string }> {
+	if (!existsSync(LOG_FILE)) return [];
+	const lines = readFileSync(LOG_FILE, "utf8").trim().split("\n").filter(Boolean);
+	const out: Array<{ t: string; sender: string; message: string; reply: string }> = [];
+	for (const line of lines.slice(-200)) {
+		try {
+			const e = JSON.parse(line);
+			if (e.kind === "turn" && typeof e.message === "string") {
+				out.push({ t: e.t, sender: e.sender ?? CONFIG.learner.id, message: e.message, reply: e.reply ?? "" });
+			}
+		} catch {}
+	}
+	return out.slice(-limit);
+}
+
+async function drain() {
+	if (busy || queue.length === 0) return;
+	busy = true;
+	stopped = false;
+	const item = queue.shift()!;
+	const started = Date.now();
+	const isNewSession = !session.conversation_id;
+	const streamAttr = item.stream ? ` stream="${item.stream}"` : "";
+	const tagged = `<message from="${item.sender}"${streamAttr} time="${new Date().toISOString()}">\n${item.message}\n</message>`;
+	const prompt = (isNewSession ? buildNewSessionNote() : "") + tagged;
+
+	broadcast({ type: "turn_start", turn_id: item.id, sender: item.sender, message: item.message, stream: item.stream });
+
+	const invoke = (promptText: string, resumeId: string | null) =>
+		runAgyTurn({
+			turnId: item.id,
+			promptText,
+			resumeId,
+			model: MAIN_MODEL,
+			cwd: REPO,
+			internalToken: INTERNAL_TOKEN,
+			apiPort: API_PORT,
+			shareUrl: SHARE_URL,
+			onDelta: (text) => broadcast({ type: "delta", turn_id: item.id, text }),
+			onStep: (step_type, state) => broadcast({ type: "step", turn_id: item.id, step_type, state }),
+			onSpawn: (proc) => {
+				runningProc = proc;
+			},
+		});
+
+	try {
+		let res = await invoke(prompt, session.conversation_id);
+
+		if (
+			!stopped &&
+			res.code !== 0 &&
+			session.conversation_id &&
+			/not found|no conversation|invalid conversation/i.test(res.stderr + res.rawOut)
+		) {
+			log({ kind: "session_lost", old_conversation_id: session.conversation_id });
+			session.conversation_id = null;
+			saveSession();
+			res = await invoke(buildNewSessionNote() + tagged, null);
+		}
+
+		const ms = Date.now() - started;
+		const r = res.resultObj;
+		const reply = (r?.response ?? "").trim();
+		const usage = r?.usage ?? {};
+		const contextTokens = res.lastStepContextTokens || (usage.input_tokens ?? 0) + (usage.cache_read_tokens ?? 0);
+
+		if (stopped) {
+			log({ kind: "turn_stopped", turn_id: item.id, sender: item.sender, message: item.message, ms });
+			broadcast({ type: "stopped", turn_id: item.id });
+			return;
+		}
+
+		if (r?.conversation_id) {
+			session.turns += 1;
+			session.last_context_tokens = contextTokens;
+			session.handoff.push(
+				`${item.sender}: ${item.message.slice(0, 200)} | ${CONFIG.companion.name.toLowerCase()}: ${reply.slice(0, 240)}`,
+			);
+			if (session.handoff.length > 4) session.handoff = session.handoff.slice(-4);
+
+			if (contextTokens > MAX_CONTEXT) {
+				log({
+					kind: "session_rollover",
+					old_conversation_id: r.conversation_id,
+					context_tokens: contextTokens,
+					max_context: MAX_CONTEXT,
+				});
+				session.conversation_id = null;
+				session.turns = 0;
+				broadcast({ type: "session_rollover", context_tokens: contextTokens });
+			} else {
+				session.conversation_id = r.conversation_id;
+			}
+			saveSession();
+		}
+
+		const isErr = res.code !== 0 || r?.status === "ERROR";
+		const errMsg = isErr ? (r?.error || res.stderr.trim().slice(-500) || `exit ${res.code}`) : undefined;
+		const isAuthErr = Boolean(
+			isErr && /authentication required|authentication failed|not logged in|oauth/i.test(`${errMsg ?? ""} ${res.stderr}`),
+		);
+		if (isAuthErr) {
+			authOk = false;
+			log({ kind: "auth_error", turn_id: item.id, error: errMsg });
+		} else if (!isErr) {
+			authOk = true;
+		}
+
+		log({
+			kind: "turn",
+			turn_id: item.id,
+			sender: item.sender,
+			stream: item.stream ?? null,
+			message: item.message,
+			reply,
+			ms,
+			conversation_id: r?.conversation_id ?? null,
+			usage,
+			context_tokens: contextTokens,
+			steps: res.stepTypes,
+			code: res.code,
+			error: errMsg,
+		});
+
+		if (isAuthErr) {
+			broadcast({
+				type: "error",
+				turn_id: item.id,
+				auth_error: true,
+				error: `Antigravity login expired on ${hostname()}. Ask ${GUIDE.name} to run: boxd manage integrations connect antigravity`,
+			});
+		} else if (isErr) {
+			broadcast({ type: "error", turn_id: item.id, error: errMsg });
+		} else {
+			broadcast({
+				type: "reply",
+				turn_id: item.id,
+				text: reply,
+				ms,
+				context_tokens: contextTokens,
+				projects: listProjects(),
+				graph: graphStore.get(),
+			});
+		}
+	} catch (e) {
+		const errMsg = String(e).slice(0, 500);
+		log({ kind: "turn_exception", turn_id: item.id, error: errMsg });
+		broadcast({ type: "error", turn_id: item.id, error: errMsg });
+	} finally {
+		runningProc = null;
+		busy = false;
+		void drain();
+	}
+}
+
+// ---------- MIME helper ----------
+
+const MIME: Record<string, string> = {
+	".html": "text/html; charset=utf-8",
+	".htm": "text/html; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".js": "application/javascript; charset=utf-8",
+	".mjs": "application/javascript; charset=utf-8",
+	".json": "application/json; charset=utf-8",
+	".svg": "image/svg+xml",
+	".png": "image/png",
+	".jpg": "image/jpeg",
+	".jpeg": "image/jpeg",
+	".webp": "image/webp",
+	".gif": "image/gif",
+	".ico": "image/x-icon",
+	".mp3": "audio/mpeg",
+	".wav": "audio/wav",
+	".ogg": "audio/ogg",
+	".mp4": "video/mp4",
+	".woff2": "font/woff2",
+	".txt": "text/plain; charset=utf-8",
+};
+
+const mimeFor = (path: string) => MIME[extname(path).toLowerCase()] ?? "application/octet-stream";
+
+// ---------- Gemini API helpers (STT, TTS, Image Gen — isolated from agy) ----------
+
+function pcm16ToWav(pcm: Buffer, sampleRate = 24000, channels = 1, bitsPerSample = 16): Buffer {
+	const header = Buffer.alloc(44);
+	const byteRate = (sampleRate * channels * bitsPerSample) / 8;
+	const blockAlign = (channels * bitsPerSample) / 8;
+	header.write("RIFF", 0);
+	header.writeUInt32LE(36 + pcm.length, 4);
+	header.write("WAVE", 8);
+	header.write("fmt ", 12);
+	header.writeUInt32LE(16, 16);
+	header.writeUInt16LE(1, 20);
+	header.writeUInt16LE(channels, 22);
+	header.writeUInt32LE(sampleRate, 24);
+	header.writeUInt32LE(byteRate, 28);
+	header.writeUInt16LE(blockAlign, 32);
+	header.writeUInt16LE(bitsPerSample, 34);
+	header.write("data", 36);
+	header.writeUInt32LE(pcm.length, 40);
+	return Buffer.concat([header, pcm]);
+}
+
+async function geminiTranscribe(audioBytes: Uint8Array, mimeType: string): Promise<string> {
+	if (!GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured on server");
+	const cleanMime = mimeType.split(";")[0].trim() || "audio/webm";
+	const res = await fetch(
+		`https://generativelanguage.googleapis.com/v1beta/models/${STT_MODEL}:generateContent`,
+		{
+			method: "POST",
+			headers: { "x-goog-api-key": GEMINI_API_KEY, "content-type": "application/json" },
+			body: JSON.stringify({
+				contents: [
+					{
+						parts: [
+							{
+								text: `Transcribe this voice message verbatim in the language(s) spoken (usually ${CONFIG.learner.languages.join(", ")}). Output ONLY the transcript text, with no extra commentary or quotes. If there is only silence or noise, output an empty string.`,
+							},
+							{
+								inlineData: {
+									mimeType: cleanMime,
+									data: Buffer.from(audioBytes).toString("base64"),
+								},
+							},
+						],
+					},
+				],
+				generationConfig: { temperature: 0 },
+			}),
+		},
+	);
+	const data = (await res.json().catch(() => null)) as any;
+	if (!res.ok) throw new Error(data?.error?.message || `Gemini STT HTTP ${res.status}`);
+	return (data?.candidates?.[0]?.content?.parts ?? [])
+		.map((p: any) => p.text ?? "")
+		.join("")
+		.trim();
+}
+
+const ttsCache = new Map<string, Buffer>();
+const ttsInflight = new Map<string, Promise<Buffer>>();
+
+async function geminiSpeakCached(text: string, voice = TTS_VOICE): Promise<{ wav: Buffer; cached: boolean }> {
+	const key = `${voice}:${text}`;
+	const hit = ttsCache.get(key);
+	if (hit) return { wav: hit, cached: true };
+	const pending = ttsInflight.get(key);
+	if (pending) return { wav: await pending, cached: true };
+	const p = geminiSpeak(text, voice)
+		.then((wav) => {
+			ttsCache.set(key, wav);
+			if (ttsCache.size > 24) ttsCache.delete(ttsCache.keys().next().value!);
+			return wav;
+		})
+		.finally(() => ttsInflight.delete(key));
+	ttsInflight.set(key, p);
+	return { wav: await p, cached: false };
+}
+
+async function geminiSpeak(text: string, voice = TTS_VOICE): Promise<Buffer> {
+	if (!GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured on server");
+	let lastErr = "Gemini TTS failed";
+	for (let attempt = 1; attempt <= 2; attempt++) {
+		const res = await fetch(
+			`https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent`,
+			{
+				method: "POST",
+				headers: { "x-goog-api-key": GEMINI_API_KEY, "content-type": "application/json" },
+				body: JSON.stringify({
+					contents: [
+						{
+							parts: [
+								{
+									text: `Read the following text aloud verbatim in its original language without translating, adding, or answering anything:\n\n${text}`,
+								},
+							],
+						},
+					],
+					generationConfig: {
+						responseModalities: ["AUDIO"],
+						speechConfig: {
+							voiceConfig: {
+								prebuiltVoiceConfig: { voiceName: voice },
+							},
+						},
+					},
+				}),
+			},
+		);
+		const data = (await res.json().catch(() => null)) as any;
+		if (!res.ok) {
+			lastErr = data?.error?.message || `Gemini TTS HTTP ${res.status}`;
+			continue;
+		}
+		const part = (data?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p?.inlineData?.data);
+		if (!part?.inlineData?.data) {
+			lastErr = "Gemini TTS returned no audio";
+			continue;
+		}
+		const raw = Buffer.from(part.inlineData.data, "base64");
+		const mime = String(part.inlineData.mimeType ?? "");
+		if (mime.includes("wav")) return raw;
+		const rateMatch = mime.match(/rate=(\d+)/i);
+		const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+		return pcm16ToWav(raw, sampleRate, 1, 16);
+	}
+	throw new Error(lastErr);
+}
+
+async function geminiImagine(prompt: string, aspect = "1:1", transparent = false): Promise<Buffer> {
+	if (!GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured on server");
+	const res = await fetch(
+		`https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent`,
+		{
+			method: "POST",
+			headers: { "x-goog-api-key": GEMINI_API_KEY, "content-type": "application/json" },
+			body: JSON.stringify({
+				contents: [{ parts: [{ text: prompt }] }],
+				generationConfig: {
+					responseModalities: ["IMAGE"],
+					imageConfig: {
+						aspectRatio: aspect,
+						background: transparent ? "TRANSPARENT" : "AUTO",
+					},
+				},
+			}),
+		},
+	);
+	const data = (await res.json().catch(() => null)) as any;
+	if (!res.ok) throw new Error(data?.error?.message || `Gemini image HTTP ${res.status}`);
+	const part = (data?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p?.inlineData?.data);
+	if (!part?.inlineData?.data) throw new Error("Gemini image returned no image data");
+	return Buffer.from(part.inlineData.data, "base64");
+}
+
+// ---------- API server (port 8787) ----------
+
+const UI_HTML_PATH = join(REPO, "agent/ui.html");
+
+Bun.serve({
+	port: API_PORT,
+	idleTimeout: 255,
+	async fetch(req, server) {
+		const url = new URL(req.url);
+
+		if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+
+		if (url.pathname === "/health") {
+			return jsonRes({
+				ok: true,
+				companion: CONFIG.companion.name,
+				auth_ok: authOk,
+				busy,
+				running: runningProc ? 1 : 0,
+				queued: queue.length,
+				conversation_id: session.conversation_id,
+				last_context_tokens: session.last_context_tokens,
+				uptime_s: Math.floor((Date.now() - STARTED_AT) / 1000),
+			});
+		}
+
+		// Localhost-only internal event hook for `canvas` and `say` CLIs
+		if (url.pathname === "/internal/event" && req.method === "POST") {
+			const ip = server.requestIP(req)?.address ?? "";
+			if (!isInternalAuthorized(req, ip)) return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			if (!body || typeof body.type !== "string") return jsonRes({ error: "bad payload" }, 400);
+
+			if (body.type === "status") {
+				broadcast({ type: "status", text: String(body.text ?? "") });
+				return jsonRes({ ok: true });
+			}
+			if (body.type === "speak") {
+				const text = String(body.text ?? "").trim();
+				if (text) {
+					log({ kind: "speak", text });
+					broadcast({ type: "speak", text });
+				}
+				return jsonRes({ ok: true });
+			}
+			if (body.type === "canvas") {
+				const next: CanvasState = {
+					kind: body.kind ?? "empty",
+					title: String(body.title ?? ""),
+					url: body.url ? String(body.url) : undefined,
+					shareable: Boolean(body.shareable),
+					updated_at: new Date().toISOString(),
+				};
+				saveCanvas(next);
+				log({ kind: "canvas", ...next });
+				broadcast({ type: "canvas", canvas: next, projects: listProjects() });
+				return jsonRes({ ok: true });
+			}
+			return jsonRes({ error: "unknown event type" }, 400);
+		}
+
+		// Localhost-only graph mutation hook for `stream` CLI
+		if (url.pathname === "/internal/graph" && req.method === "POST") {
+			const ip = server.requestIP(req)?.address ?? "";
+			if (!isInternalAuthorized(req, ip)) return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			if (!body || typeof body.action !== "string") return jsonRes({ error: "bad payload" }, 400);
+
+			if (body.action === "stream") {
+				const s = graphStore.upsertStream({
+					id: body.id,
+					title: String(body.title ?? body.id ?? "Stream"),
+					emoji: body.emoji,
+					color: body.color,
+					description: body.description,
+				});
+				log({ kind: "graph_stream", stream: s.id, title: s.title });
+				broadcast({ type: "graph", graph: graphStore.get() });
+				return jsonRes({ ok: true, stream: s });
+			}
+			if (body.action === "light") {
+				const n = graphStore.lightNode({
+					id: body.id,
+					stream_id: String(body.stream_id ?? "general"),
+					title: String(body.title ?? body.id ?? "Topic"),
+					kind: body.kind === "artifact" ? "artifact" : "topic",
+					summary: body.summary,
+					artifact_url: body.artifact_url,
+				});
+				log({ kind: "graph_light", node: n.id, stream: n.stream_id, title: n.title });
+				broadcast({ type: "graph", graph: graphStore.get() });
+				return jsonRes({ ok: true, node: n });
+			}
+			if (body.action === "sprout") {
+				const n = graphStore.sproutNode({
+					id: body.id,
+					stream_id: String(body.stream_id ?? "general"),
+					from_id: body.from_id,
+					bridge_from_id: body.bridge_from_id,
+					title: String(body.title ?? body.id ?? "Next idea"),
+					summary: body.summary,
+				});
+				log({ kind: "graph_sprout", node: n.id, stream: n.stream_id, from: body.from_id ?? null });
+				broadcast({ type: "graph", graph: graphStore.get() });
+				return jsonRes({ ok: true, node: n });
+			}
+			return jsonRes({ error: "unknown graph action" }, 400);
+		}
+
+		// Localhost-only image generation hook for `imagine` CLI
+		if (url.pathname === "/internal/imagine" && req.method === "POST") {
+			const ip = server.requestIP(req)?.address ?? "";
+			if (!isInternalAuthorized(req, ip)) return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			const prompt = String(body?.prompt ?? "").trim();
+			const aspect = String(body?.aspect ?? "1:1");
+			const transparent = Boolean(body?.transparent);
+			if (!prompt) return jsonRes({ error: "empty prompt" }, 400);
+			try {
+				const started = Date.now();
+				const img = await geminiImagine(prompt, aspect, transparent);
+				log({ kind: "imagine", model: IMAGE_MODEL, aspect, transparent, ms: Date.now() - started, bytes: img.length });
+				return new Response(img, { headers: { "content-type": "image/png" } });
+			} catch (e) {
+				log({ kind: "imagine_error", error: String(e).slice(0, 400) });
+				return jsonRes({ error: String(e).slice(0, 400) }, 502);
+			}
+		}
+
+		// Studio UI (HTML shell; prompts for token in browser)
+		if (url.pathname === "/" && req.method === "GET") {
+			if (existsSync(UI_HTML_PATH)) {
+				return new Response(Bun.file(UI_HTML_PATH), { headers: { "content-type": "text/html; charset=utf-8" } });
+			}
+			return new Response(`${CONFIG.companion.name} API`, { headers: { "content-type": "text/plain" } });
+		}
+
+		// Everything below requires LEARNER_TOKEN or GUIDE_TOKEN
+		const role = getAuthRole(req, url);
+		if (!role) return jsonRes({ error: "unauthorized" }, 401);
+
+		if (url.pathname === "/api/events" && req.method === "GET") {
+			let ctrlRef: ReadableStreamDefaultController<Uint8Array> | null = null;
+			let pingTimer: ReturnType<typeof setInterval> | null = null;
+			const stream = new ReadableStream<Uint8Array>({
+				start(ctrl) {
+					ctrlRef = ctrl;
+					sseClients.add(ctrl);
+					ctrl.enqueue(
+						encoder.encode(
+							`data: ${JSON.stringify({
+								type: "hello",
+								busy,
+								canvas: currentCanvas,
+								projects: listProjects(),
+								graph: graphStore.get(),
+								context_tokens: session.last_context_tokens,
+							})}\n\n`,
+						),
+					);
+					pingTimer = setInterval(() => {
+						try {
+							ctrl.enqueue(encoder.encode(": ping\n\n"));
+						} catch {
+							if (pingTimer) clearInterval(pingTimer);
+							sseClients.delete(ctrl);
+						}
+					}, 20_000);
+				},
+				cancel() {
+					if (pingTimer) clearInterval(pingTimer);
+					if (ctrlRef) sseClients.delete(ctrlRef);
+				},
+			});
+			return new Response(stream, {
+				headers: {
+					"content-type": "text/event-stream; charset=utf-8",
+					"cache-control": "no-cache",
+					connection: "keep-alive",
+					...CORS_HEADERS,
+				},
+			});
+		}
+
+		if (url.pathname === "/api/state" && req.method === "GET") {
+			const phil = readPhilosophy(STATE, REPO);
+			return jsonRes({
+				role,
+				instance: {
+					companion: CONFIG.companion.name,
+					learner: { id: CONFIG.learner.id, name: CONFIG.learner.name },
+					guides: CONFIG.guides,
+					primary_guide: GUIDE,
+				},
+				philosophy: {
+					preset: phil.preset,
+					presets: listPresets(REPO),
+				},
+				graph: graphStore.get(),
+				model: MAIN_MODEL,
+				busy,
+				queued: queue.length,
+				canvas: currentCanvas,
+				projects: listProjects(),
+				history: recentHistory(30),
+				session: {
+					active: Boolean(session.conversation_id),
+					turns: session.turns,
+					context_tokens: session.last_context_tokens,
+					max_context: MAX_CONTEXT,
+				},
+			});
+		}
+
+		if (url.pathname === "/api/graph" && req.method === "GET") {
+			return jsonRes(graphStore.get());
+		}
+
+		// Guide-only endpoints (philosophy, nudge seeds, memory inspection)
+		if (url.pathname === "/api/guide/state" && req.method === "GET") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const phil = readPhilosophy(STATE, REPO);
+			const memoryPath = join(MEMORY_DIR, "MEMORY.md");
+			return jsonRes({
+				philosophy: phil,
+				presets: listPresets(REPO),
+				nudge_seeds: readNudgeSeeds(STATE),
+				memory: existsSync(memoryPath) ? readFileSync(memoryPath, "utf8") : "",
+				guardrails: CONFIG.guardrails,
+			});
+		}
+
+		if (url.pathname === "/api/guide/nudge" && req.method === "POST") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			const seed = String(body?.seed ?? "").trim();
+			if (!seed) return jsonRes({ error: "empty seed" }, 400);
+			const stream = typeof body?.stream === "string" && body.stream.trim() ? body.stream.trim() : undefined;
+			const updated = appendNudgeSeed(STATE, seed, stream, GUIDE.name);
+			log({ kind: "nudge_seed", seed, stream: stream ?? null, by: GUIDE.id });
+			return jsonRes({ ok: true, nudge_seeds: updated });
+		}
+
+		if (url.pathname === "/api/guide/philosophy" && req.method === "POST") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			try {
+				if (typeof body?.preset === "string" && body.preset.trim()) {
+					const yaml = applyPreset(STATE, REPO, body.preset.trim());
+					log({ kind: "philosophy_preset", preset: body.preset.trim() });
+					return jsonRes({ ok: true, preset: body.preset.trim(), yaml });
+				}
+				if (typeof body?.yaml === "string" && body.yaml.trim()) {
+					writePhilosophyYaml(STATE, body.yaml);
+					const phil = readPhilosophy(STATE, REPO);
+					log({ kind: "philosophy_update", preset: phil.preset });
+					return jsonRes({ ok: true, ...phil });
+				}
+				return jsonRes({ error: "provide preset or yaml" }, 400);
+			} catch (e) {
+				return jsonRes({ error: String(e) }, 400);
+			}
+		}
+
+		if (url.pathname === "/api/transcribe" && req.method === "POST") {
+			try {
+				const started = Date.now();
+				const contentType = req.headers.get("content-type") ?? "audio/webm";
+				let audioBytes: Uint8Array;
+				let mimeType = contentType;
+				if (contentType.includes("multipart/form-data")) {
+					const form = await req.formData();
+					const file = form.get("audio");
+					if (!(file instanceof Blob)) return jsonRes({ error: "missing audio file" }, 400);
+					audioBytes = new Uint8Array(await file.arrayBuffer());
+					mimeType = file.type || "audio/webm";
+				} else {
+					audioBytes = new Uint8Array(await req.arrayBuffer());
+				}
+				if (audioBytes.length === 0) return jsonRes({ error: "empty audio" }, 400);
+				const text = await geminiTranscribe(audioBytes, mimeType);
+				const ms = Date.now() - started;
+				log({ kind: "stt", model: STT_MODEL, bytes: audioBytes.length, ms, chars: text.length });
+				return jsonRes({ ok: true, text, ms });
+			} catch (e) {
+				const err = String(e).slice(0, 400);
+				log({ kind: "stt_error", error: err });
+				return jsonRes({ error: err }, 502);
+			}
+		}
+
+		if (url.pathname === "/api/speak" && req.method === "POST") {
+			try {
+				const started = Date.now();
+				const body = (await req.json().catch(() => null)) as any;
+				const text = String(body?.text ?? "").trim();
+				if (!text) return jsonRes({ error: "empty text" }, 400);
+				const voice = typeof body?.voice === "string" && body.voice ? body.voice : TTS_VOICE;
+				const { wav, cached } = await geminiSpeakCached(text.slice(0, 2000), voice);
+				const ms = Date.now() - started;
+				log({ kind: "tts", model: TTS_MODEL, voice, chars: text.length, ms, bytes: wav.length, cached });
+				return new Response(wav, {
+					headers: {
+						"content-type": "audio/wav",
+						"cache-control": "no-store",
+						...CORS_HEADERS,
+					},
+				});
+			} catch (e) {
+				const err = String(e).slice(0, 400);
+				log({ kind: "tts_error", error: err });
+				return jsonRes({ error: err }, 502);
+			}
+		}
+
+		if (url.pathname === "/api/chat" && req.method === "POST") {
+			const body = (await req.json().catch(() => null)) as any;
+			const message = String(body?.message ?? "").trim();
+			if (!message) return jsonRes({ error: "empty message" }, 400);
+			const requestedSender = typeof body?.sender === "string" ? body.sender.toLowerCase() : "";
+			const matchedGuide = CONFIG.guides.find((g) => g.id === requestedSender);
+			const sender =
+				role === "guide" && (requestedSender === "guide" || requestedSender === "parent" || matchedGuide)
+					? (matchedGuide?.id ?? GUIDE.id)
+					: CONFIG.learner.id;
+			const stream = typeof body?.stream === "string" && body.stream.trim() ? body.stream.trim() : undefined;
+			const turnId = `t_${Date.now()}_${randomBytes(3).toString("hex")}`;
+			queue.push({ id: turnId, sender, message, stream });
+			void drain();
+			return jsonRes({ ok: true, turn_id: turnId, sender, stream: stream ?? null, queued: queue.length });
+		}
+
+		if (url.pathname === "/api/stop" && req.method === "POST") {
+			queue.length = 0;
+			if (runningProc) {
+				stopped = true;
+				runningProc.kill("SIGINT");
+				return jsonRes({ ok: true, stopped: true });
+			}
+			return jsonRes({ ok: true, stopped: false });
+		}
+
+		if (url.pathname === "/api/session/reset" && req.method === "POST") {
+			session.conversation_id = null;
+			session.turns = 0;
+			session.last_context_tokens = 0;
+			saveSession();
+			log({ kind: "session_reset" });
+			broadcast({ type: "session_reset" });
+			return jsonRes({ ok: true });
+		}
+
+		if (url.pathname.startsWith("/api/canvas/") && req.method === "GET") {
+			const name = url.pathname.slice("/api/canvas/".length).replace(/[^a-zA-Z0-9._-]/g, "");
+			const filePath = join(CANVAS_DIR, name);
+			if (!name || !existsSync(filePath)) return new Response("Not found", { status: 404 });
+			return new Response(Bun.file(filePath), {
+				headers: {
+					"content-type": mimeFor(filePath),
+					"x-content-type-options": "nosniff",
+					...CORS_HEADERS,
+				},
+			});
+		}
+
+		if (url.pathname.startsWith("/api/media/") && req.method === "GET") {
+			const name = url.pathname.slice("/api/media/".length).replace(/[^a-zA-Z0-9._-]/g, "");
+			const filePath = join(MEDIA_DIR, name);
+			if (!name || !existsSync(filePath)) return new Response("Not found", { status: 404 });
+			return new Response(Bun.file(filePath), {
+				headers: {
+					"content-type": mimeFor(filePath),
+					"x-content-type-options": "nosniff",
+					...CORS_HEADERS,
+				},
+			});
+		}
+
+		return jsonRes({ error: "not found" }, 404);
+	},
+});
+
+// ---------- Public share server (port 8788, ~/public/<slug>/) ----------
+
+const PUBLIC_REAL = realpathSync(PUBLIC_DIR);
+
+Bun.serve({
+	port: SHARE_PORT,
+	fetch(req) {
+		if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+		const url = new URL(req.url);
+		const decoded = decodeURIComponent(url.pathname);
+
+		if (decoded === "/" || decoded === "") {
+			return new Response(`${CONFIG.companion.name} Share — open a project link.`, {
+				status: 404,
+				headers: { "content-type": "text/plain; charset=utf-8" },
+			});
+		}
+
+		const segments = decoded.split("/").filter(Boolean);
+		if (segments.some((s) => s === ".." || s === "." || s.startsWith("."))) {
+			return new Response("Forbidden", { status: 403 });
+		}
+
+		let candidate = resolve(PUBLIC_REAL, ...segments);
+		if (!existsSync(candidate)) return new Response("Not found", { status: 404 });
+
+		const realCandidate = realpathSync(candidate);
+		if (realCandidate !== PUBLIC_REAL && !realCandidate.startsWith(PUBLIC_REAL + "/")) {
+			return new Response("Forbidden", { status: 403 });
+		}
+
+		if (statSync(realCandidate).isDirectory()) {
+			if (!url.pathname.endsWith("/")) {
+				return Response.redirect(url.pathname + "/" + url.search, 301);
+			}
+			const idx = join(realCandidate, "index.html");
+			if (!existsSync(idx)) return new Response("Not found", { status: 404 });
+			candidate = idx;
+		} else {
+			candidate = realCandidate;
+		}
+
+		return new Response(Bun.file(candidate), {
+			headers: {
+				"content-type": mimeFor(candidate),
+				"x-content-type-options": "nosniff",
+				"referrer-policy": "no-referrer",
+				"cache-control": "public, max-age=10",
+			},
+		});
+	},
+});
+
+console.log(`${CONFIG.companion.name} API on :${API_PORT}, public share on :${SHARE_PORT} (dir ${PUBLIC_DIR})`);

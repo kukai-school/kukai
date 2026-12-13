@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# shot <url-or-local-html> <out.png> [width] [height] — render a web page/widget in headless Chromium
+# via agent-browser, save a screenshot, and print any JS console/page errors for visual self-correction.
+set -euo pipefail
+
+target="${1:?usage: shot <url-or-file.html> <out.png> [width=1280] [height=800]}"
+out="${2:?usage: shot <url-or-file.html> <out.png> [width=1280] [height=800]}"
+width="${3:-1280}"
+height="${4:-800}"
+
+if [ -f "$target" ]; then
+	abs="$(realpath "$target")"
+	url="file://$abs"
+else
+	url="$target"
+fi
+
+agent-browser set viewport "$width" "$height" >/dev/null 2>&1 || true
+agent-browser open "$url" >/dev/null
+agent-browser wait --load networkidle >/dev/null 2>&1 || sleep 1
+agent-browser screenshot "$out" >/dev/null
+
+echo "screenshot: $out (${width}x${height})"
+agent-browser console --errors 2>/dev/null || true

@@ -1,0 +1,27 @@
+{
+  "companion": {
+    "name": "Kukai",
+    "voice": "Puck"
+  },
+  "learner": {
+    "id": "maya",
+    "name": "Maya",
+    "age": 10,
+    "languages": ["English"]
+  },
+  "guides": [
+    {
+      "id": "alex",
+      "name": "Alex",
+      "role": "guardian"
+    }
+  ],
+  "urls": {
+    "share": "https://share.kukai-1.boxd.sh"
+  },
+  "guardrails": {
+    "daily_minutes": 45,
+    "quiet_hours": "21:00-07:00",
+    "kid_safe": true
+  }
+}

@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Idempotent setup for Kukai on a boxd VM.
+set -euo pipefail
+source /etc/profile.d/boxd-env.sh 2>/dev/null || true
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO="${KUKAI_REPO:-$(cd "$SCRIPT_DIR/.." && pwd)}"
+AGENT="$REPO/agent"
+STATE="${KUKAI_STATE_DIR:-$HOME/agent-state}"
+SERVICE="${KUKAI_SERVICE:-kukai}"
+
+step() { printf '\n== %s\n' "$*"; }
+
+step "tools & directories"
+export PATH="$(npm prefix -g 2>/dev/null)/bin:$HOME/.local/bin:$HOME/.bun/bin:/usr/local/bin:$PATH"
+for t in bun jq agy git curl; do
+	command -v "$t" >/dev/null || echo "MISSING: $t"
+done
+mkdir -p "$HOME/.local/bin" "$STATE/memory" "$STATE/media" "$STATE/canvas" "$HOME/public"
+for f in canvas imagine say shot builder stream reload; do
+	[ -f "$AGENT/$f" ] && install -m 755 "$AGENT/$f" "$HOME/.local/bin/$f"
+done
+install -m 755 "$AGENT/run.sh" "$HOME/.local/bin/kukai-server"
+
+step "git config & pre-commit hook"
+if git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1; then
+	git -C "$REPO" config core.hooksPath agent/hooks
+fi
+
+step "systemd service ($SERVICE)"
+sudo tee "/etc/systemd/system/${SERVICE}.service" >/dev/null <<UNIT
+[Unit]
+Description=Kukai AI learning partner server (API + shareable web)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=$USER
+WorkingDirectory=$REPO
+Environment=KUKAI_REPO=$REPO
+Environment=KUKAI_SERVICE=$SERVICE
+ExecStart=$HOME/.local/bin/kukai-server
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+sudo systemctl daemon-reload
+sudo systemctl enable "$SERVICE" >/dev/null 2>&1
+sudo systemctl restart "$SERVICE"
+sleep 2
+systemctl is-active "$SERVICE"
+curl -s localhost:8787/health; echo
+if git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1; then
+	git -C "$REPO" rev-parse HEAD > "$STATE/last-good-commit"
+fi
+echo "Logs: journalctl -u $SERVICE -f  ·  turns: $STATE/log.jsonl"

@@ -1,0 +1,202 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+export type LearningStream = {
+	id: string;
+	title: string;
+	emoji: string;
+	color: string;
+	description?: string;
+	updated_at: string;
+};
+
+export type KnowledgeNode = {
+	id: string;
+	stream_id: string;
+	title: string;
+	kind: "topic" | "artifact";
+	status: "lit" | "frontier";
+	summary?: string;
+	artifact_url?: string;
+	created_at: string;
+	updated_at: string;
+};
+
+export type KnowledgeEdge = {
+	from: string;
+	to: string;
+	kind: "sprout" | "bridge" | "remix";
+};
+
+export type KnowledgeGraph = {
+	version: 1;
+	streams: LearningStream[];
+	nodes: KnowledgeNode[];
+	edges: KnowledgeEdge[];
+	updated_at: string;
+};
+
+const PALETTE = ["#6ea8fe", "#4ade80", "#f59e0b", "#c084fc", "#f472b6", "#38bdf8", "#fb7185"];
+
+function slugify(raw: string): string {
+	return raw
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 48) || "item";
+}
+
+export class GraphStore {
+	private file: string;
+	private graph: KnowledgeGraph;
+
+	constructor(stateDir: string) {
+		this.file = join(stateDir, "knowledge_graph.json");
+		this.graph = this.load();
+	}
+
+	private load(): KnowledgeGraph {
+		if (existsSync(this.file)) {
+			try {
+				const parsed = JSON.parse(readFileSync(this.file, "utf8")) as KnowledgeGraph;
+				if (Array.isArray(parsed.streams) && Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+					return parsed;
+				}
+			} catch {}
+		}
+		const empty: KnowledgeGraph = {
+			version: 1,
+			streams: [],
+			nodes: [],
+			edges: [],
+			updated_at: new Date().toISOString(),
+		};
+		writeFileSync(this.file, JSON.stringify(empty, null, 2) + "\n");
+		return empty;
+	}
+
+	private save(): void {
+		this.graph.updated_at = new Date().toISOString();
+		writeFileSync(this.file, JSON.stringify(this.graph, null, 2) + "\n");
+	}
+
+	get(): KnowledgeGraph {
+		return this.graph;
+	}
+
+	upsertStream(input: { id?: string; title: string; emoji?: string; color?: string; description?: string }): LearningStream {
+		const id = slugify(input.id || input.title);
+		const now = new Date().toISOString();
+		const existing = this.graph.streams.find((s) => s.id === id);
+		if (existing) {
+			existing.title = input.title || existing.title;
+			if (input.emoji) existing.emoji = input.emoji;
+			if (input.color) existing.color = input.color;
+			if (input.description !== undefined) existing.description = input.description;
+			existing.updated_at = now;
+			this.save();
+			return existing;
+		}
+		const stream: LearningStream = {
+			id,
+			title: input.title,
+			emoji: input.emoji || "✨",
+			color: input.color || PALETTE[this.graph.streams.length % PALETTE.length],
+			description: input.description,
+			updated_at: now,
+		};
+		this.graph.streams.push(stream);
+		this.save();
+		return stream;
+	}
+
+	lightNode(input: {
+		id?: string;
+		stream_id: string;
+		title: string;
+		kind?: "topic" | "artifact";
+		summary?: string;
+		artifact_url?: string;
+	}): KnowledgeNode {
+		const streamId = slugify(input.stream_id);
+		if (!this.graph.streams.some((s) => s.id === streamId)) {
+			this.upsertStream({ id: streamId, title: input.stream_id });
+		}
+		const id = slugify(input.id || input.title);
+		const now = new Date().toISOString();
+		const existing = this.graph.nodes.find((n) => n.id === id);
+		if (existing) {
+			existing.stream_id = streamId;
+			existing.title = input.title || existing.title;
+			existing.kind = input.kind ?? existing.kind;
+			existing.status = "lit";
+			if (input.summary !== undefined) existing.summary = input.summary;
+			if (input.artifact_url !== undefined) existing.artifact_url = input.artifact_url;
+			existing.updated_at = now;
+		} else {
+			this.graph.nodes.push({
+				id,
+				stream_id: streamId,
+				title: input.title,
+				kind: input.kind ?? "topic",
+				status: "lit",
+				summary: input.summary,
+				artifact_url: input.artifact_url,
+				created_at: now,
+				updated_at: now,
+			});
+		}
+		const stream = this.graph.streams.find((s) => s.id === streamId);
+		if (stream) stream.updated_at = now;
+		this.save();
+		return this.graph.nodes.find((n) => n.id === id)!;
+	}
+
+	sproutNode(input: {
+		id?: string;
+		stream_id: string;
+		from_id?: string;
+		bridge_from_id?: string;
+		title: string;
+		summary?: string;
+	}): KnowledgeNode {
+		const streamId = slugify(input.stream_id);
+		if (!this.graph.streams.some((s) => s.id === streamId)) {
+			this.upsertStream({ id: streamId, title: input.stream_id });
+		}
+		const id = slugify(input.id || input.title);
+		const now = new Date().toISOString();
+		let node = this.graph.nodes.find((n) => n.id === id);
+		if (!node) {
+			node = {
+				id,
+				stream_id: streamId,
+				title: input.title,
+				kind: "topic",
+				status: "frontier",
+				summary: input.summary,
+				created_at: now,
+				updated_at: now,
+			};
+			this.graph.nodes.push(node);
+		} else if (node.status !== "lit") {
+			node.title = input.title || node.title;
+			if (input.summary !== undefined) node.summary = input.summary;
+			node.updated_at = now;
+		}
+
+		const addEdge = (from: string, to: string, kind: KnowledgeEdge["kind"]) => {
+			const cleanFrom = slugify(from);
+			if (!cleanFrom || cleanFrom === to) return;
+			if (!this.graph.edges.some((e) => e.from === cleanFrom && e.to === to && e.kind === kind)) {
+				this.graph.edges.push({ from: cleanFrom, to, kind });
+			}
+		};
+
+		if (input.from_id) addEdge(input.from_id, id, "sprout");
+		if (input.bridge_from_id) addEdge(input.bridge_from_id, id, "bridge");
+
+		this.save();
+		return node;
+	}
+}

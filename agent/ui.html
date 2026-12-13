@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f1117" />
+  <title>Kukai Studio</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #161923;
+      --panel-2: #1e2230;
+      --border: #2a3042;
+      --text: #eef1f8;
+      --muted: #8f98b2;
+      --accent: #6ea8fe;
+      --accent-2: #4ade80;
+      --amber: #f59e0b;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: 52px 1fr;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      gap: 10px;
+    }
+    header .left, header .right { display: flex; align-items: center; gap: 8px; }
+    .brand { font-weight: 700; letter-spacing: 0.2px; font-size: 15px; }
+    .pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .pill.live { color: var(--accent-2); border-color: #24573b; }
+    .pill.busy { color: var(--accent); border-color: #2b4570; }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+    button.danger { color: var(--danger); border-color: #5b2626; }
+    button.tab { border-radius: 999px; padding: 4px 12px; font-size: 12px; color: var(--muted); }
+    button.tab.active { background: #1f3354; color: var(--text); border-color: #36598f; }
+    main {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      min-height: 0;
+    }
+    @media (max-width: 860px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 46% 54%; }
+      .stage { border-right: 0; border-bottom: 1px solid var(--border); }
+    }
+    .stage {
+      display: grid;
+      grid-template-rows: 44px 1fr;
+      border-right: 1px solid var(--border);
+      min-height: 0;
+      background: #0b0d13;
+    }
+    .stage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      gap: 8px;
+    }
+    .stage-tabs { display: flex; align-items: center; gap: 6px; }
+    .stage-body {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .stage-body.scroll { display: block; overflow-y: auto; padding: 16px; }
+    .stage-body iframe { width: 100%; height: 100%; border: 0; background: #ffffff; }
+    .stage-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .empty-stage {
+      color: var(--muted);
+      text-align: center;
+      max-width: 380px;
+      line-height: 1.55;
+      font-size: 14px;
+      padding: 20px;
+    }
+    .streams-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stream-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .stream-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .stream-title { font-weight: 650; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+    .node-list { display: flex; flex-direction: column; gap: 6px; }
+    .node-btn {
+      text-align: left;
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .node-btn.lit { background: #1a2438; border-color: #2e456e; color: var(--text); }
+    .node-btn.frontier {
+      background: #141720;
+      border: 1px dashed #32394e;
+      color: #a6b0ca;
+    }
+    .node-btn.frontier:hover { border-color: var(--accent); color: var(--text); border-style: solid; }
+    .constellation-box {
+      background: #0d1018;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .constellation-box h4 { margin: 0 0 8px 4px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .workshop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .project-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .project-card .slug { font-weight: 650; font-size: 14px; }
+    .project-card .date { font-size: 11px; color: var(--muted); }
+    .project-card .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chat-col {
+      display: grid;
+      grid-template-rows: 1fr auto;
+      min-height: 0;
+      background: var(--bg);
+    }
+    .messages {
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      max-width: 90%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      line-height: 1.45;
+      font-size: 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user { align-self: flex-end; background: #1f3354; border: 1px solid #2e4b7c; }
+    .msg.bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
+    .msg .meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .composer {
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      background: var(--panel);
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    .composer select, .drawer select, .drawer input, .drawer textarea {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .composer textarea {
+      flex: 1;
+      resize: none;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 14px;
+      font-family: inherit;
+      min-height: 40px;
+      max-height: 140px;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 12, 18, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .drawer {
+      max-width: 620px;
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
+    .drawer h3 { margin: 0; font-size: 16px; }
+    .drawer h4 { margin: 8px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .drawer pre {
+      background: #0d1018;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      margin: 0;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="left">
+      <span id="brandTitle" class="brand">Kukai</span>
+      <span id="statusPill" class="pill">Connecting...</span>
+      <span id="tokensPill" class="pill">0 tok</span>
+    </div>
+    <div class="right">
+      <button id="guideBtn" style="display:none">Guide</button>
+      <button id="voiceToggleBtn" title="Auto-play spoken replies">Voice: ON</button>
+      <button id="stopBtn" class="danger" style="display:none">Stop</button>
+      <button id="resetBtn">New chat</button>
+      <button id="logoutBtn">Token</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="stage-bar">
+        <div class="stage-tabs">
+          <button class="tab active" data-tab="canvas">Canvas</button>
+          <button class="tab" data-tab="atlas">Atlas</button>
+          <button class="tab" data-tab="workshop">Workshop</button>
+          <span id="canvasTitle" style="color:var(--muted); margin-left:6px; font-size:12px;"></span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="copyShareBtn" style="display:none">Copy share link</button>
+          <a id="openShareLink" target="_blank" rel="noopener" style="display:none; color:var(--accent); font-size:12px;">Open ↗</a>
+        </div>
+      </div>
+      <div id="stageBody" class="stage-body"></div>
+    </section>
+
+    <section class="chat-col">
+      <div id="messages" class="messages"></div>
+      <form id="chatForm" class="composer">
+        <select id="senderSel" title="Who is messaging" style="display:none"></select>
+        <button type="button" id="micBtn" title="Click to talk">Mic</button>
+        <textarea id="msgInput" rows="1" placeholder="Ask anything... (Enter to send)"></textarea>
+        <button type="submit" class="primary">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <div id="authOverlay" class="overlay" style="display:none">
+    <form id="authForm" class="card">
+      <strong>Kukai API Token</strong>
+      <input id="tokenInput" type="password" placeholder="Paste your API token" autocomplete="off" style="background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:14px;" />
+      <button type="submit" class="primary">Connect</button>
+    </form>
+  </div>
+
+  <div id="guideOverlay" class="overlay" style="display:none">
+    <div class="card drawer">
+      <div class="row" style="justify-content:space-between;">
+        <h3>Guide Studio</h3>
+        <button id="closeGuideBtn">Close</button>
+      </div>
+      <div>
+        <h4>Drop a Nudge Seed</h4>
+        <div class="row">
+          <input id="nudgeInput" placeholder="e.g. Weave in fractions or orbital resonance if it fits..." style="flex:1" />
+          <select id="nudgeStreamSel"><option value="">Any stream</option></select>
+          <button id="addNudgeBtn" class="primary">Add</button>
+        </div>
+      </div>
+      <div>
+        <h4>Learning Philosophy Preset</h4>
+        <div class="row">
+          <select id="presetSel" style="flex:1"></select>
+          <button id="applyPresetBtn">Load Preset</button>
+        </div>
+        <textarea id="philYaml" rows="8" style="width:100%; margin-top:8px; font-family:ui-monospace,monospace; font-size:12px;"></textarea>
+        <div class="row" style="margin-top:6px; justify-content:flex-end;">
+          <button id="savePhilBtn" class="primary">Save Philosophy</button>
+        </div>
+      </div>
+      <div>
+        <h4>Active Nudge Seeds</h4>
+        <pre id="nudgePre"></pre>
+      </div>
+      <div>
+        <h4>Learner Memory (MEMORY.md)</h4>
+        <pre id="memoryPre"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN_KEY = "kukai_api_token";
+    const LEGACY_TOKEN_KEY = "timabot_api_token";
+    let token = localStorage.getItem(TOKEN_KEY) || localStorage.getItem(LEGACY_TOKEN_KEY) || "";
+    let companionName = "Kukai";
+    let activeTab = "canvas";
+    let currentCanvas = { kind: "empty", title: "" };
+    let currentGraph = { streams: [], nodes: [], edges: [] };
+    let currentProjects = [];
+    let es = null;
+    let streamingEl = null;
+    let currentShareUrl = "";
+    let voiceEnabled = (localStorage.getItem("kukai_voice") ?? localStorage.getItem("timabot_voice")) !== "off";
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let currentAudio = null;
+    let speechQueue = [];
+    let speakingNow = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function syncVoiceBtn() {
+      $("voiceToggleBtn").textContent = voiceEnabled ? "Voice: ON" : "Voice: OFF";
+    }
+    syncVoiceBtn();
+
+    function setTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".stage-tabs .tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+      renderStage();
+    }
+    document.querySelectorAll(".stage-tabs .tab").forEach((b) => {
+      b.onclick = () => setTab(b.dataset.tab);
+    });
+
+    function stopSpeech() {
+      speechQueue.length = 0;
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      speakingNow = false;
+    }
+
+    async function drainSpeechQueue() {
+      if (speakingNow || !voiceEnabled || speechQueue.length === 0) return;
+      speakingNow = true;
+      const text = speechQueue.shift();
+      try {
+        setStatus("Speaking...", "busy");
+        const res = await fetch("/api/speak", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: "Bearer " + token },
+          body: JSON.stringify({ text }),
+        });
+        if (!res.ok) throw new Error("TTS failed");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        await new Promise((resolve) => {
+          const audio = new Audio(url);
+          currentAudio = audio;
+          const done = () => {
+            URL.revokeObjectURL(url);
+            if (currentAudio === audio) currentAudio = null;
+            resolve();
+          };
+          audio.onended = done;
+          audio.onerror = done;
+          audio.play().catch(done);
+        });
+      } catch (err) {
+        console.error("TTS playback error:", err);
+      } finally {
+        speakingNow = false;
+        if (speechQueue.length > 0 && voiceEnabled) void drainSpeechQueue();
+        else if (!streamingEl) setStatus("Ready", "live");
+      }
+    }
+
+    function speakText(text) {
+      if (!voiceEnabled || !text || document.hidden) return;
+      speechQueue.push(text);
+      void drainSpeechQueue();
+    }
+
+    async function sendChat(message, stream) {
+      const sender = $("senderSel").value || undefined;
+      await api("/api/chat", {
+        method: "POST",
+        body: JSON.stringify({ message, sender, stream }),
+      });
+    }
+
+    async function toggleMic() {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
+        mediaRecorder = new MediaRecorder(stream, { mimeType: mime });
+        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          $("micBtn").textContent = "Mic";
+          $("micBtn").classList.remove("danger");
+          const blob = new Blob(audioChunks, { type: mime });
+          if (blob.size < 500) return;
+          setStatus("Transcribing...", "busy");
+          try {
+            const res = await fetch("/api/transcribe", {
+              method: "POST",
+              headers: { authorization: "Bearer " + token, "content-type": mime },
+              body: blob,
+            });
+            const data = await res.json();
+            if (!res.ok || !data.text) {
+              setStatus("Ready", "live");
+              return;
+            }
+            await sendChat(data.text);
+          } catch (err) {
+            console.error("STT error:", err);
+            setStatus("Ready", "live");
+          }
+        };
+        mediaRecorder.start();
+        $("micBtn").textContent = "Stop Mic";
+        $("micBtn").classList.add("danger");
+        setStatus("Listening...", "busy");
+      } catch (err) {
+        alert("Microphone access denied: " + err.message);
+      }
+    }
+
+    function setStatus(text, cls = "") {
+      const p = $("statusPill");
+      p.textContent = text;
+      p.className = "pill " + cls;
+    }
+
+    function addMsg(role, sender, text) {
+      const el = document.createElement("div");
+      el.className = "msg " + role;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = sender;
+      const body = document.createElement("div");
+      body.className = "body";
+      body.textContent = text;
+      el.append(meta, body);
+      $("messages").append(el);
+      $("messages").scrollTop = $("messages").scrollHeight;
+      return body;
+    }
+
+    function renderStage() {
+      const body = $("stageBody");
+      body.innerHTML = "";
+      body.className = activeTab === "canvas" ? "stage-body" : "stage-body scroll";
+
+      if (activeTab === "canvas") {
+        const c = currentCanvas;
+        $("canvasTitle").textContent = c?.title || "";
+        currentShareUrl = c?.shareable && c?.url ? c.url : "";
+        $("copyShareBtn").style.display = currentShareUrl ? "" : "none";
+        $("openShareLink").style.display = currentShareUrl ? "" : "none";
+        if (currentShareUrl) $("openShareLink").href = currentShareUrl;
+
+        if (!c || c.kind === "empty") {
+          body.innerHTML = `<div class="empty-stage">Ask ${companionName} anything, or open <strong>Atlas</strong> to explore your Learning Streams and Fog-of-War Frontier Sprouts.</div>`;
+          return;
+        }
+        if (c.kind === "image" && c.url) {
+          const img = document.createElement("img");
+          img.src = c.url + (c.url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token);
+          body.append(img);
+          return;
+        }
+        if ((c.kind === "html" || c.kind === "url") && c.url) {
+          const iframe = document.createElement("iframe");
+          iframe.sandbox = "allow-scripts allow-forms allow-pointer-lock allow-same-origin";
+          iframe.src = c.kind === "html"
+            ? c.url + (c.url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token)
+            : c.url;
+          body.append(iframe);
+        }
+        return;
+      }
+
+      $("canvasTitle").textContent = "";
+      $("copyShareBtn").style.display = "none";
+      $("openShareLink").style.display = "none";
+
+      if (activeTab === "atlas") {
+        renderAtlas(body);
+      } else if (activeTab === "workshop") {
+        renderWorkshop(body);
+      }
+    }
+
+    function renderAtlas(container) {
+      const streams = currentGraph?.streams || [];
+      const nodes = currentGraph?.nodes || [];
+      const edges = currentGraph?.edges || [];
+
+      if (streams.length === 0 && nodes.length === 0) {
+        container.innerHTML = `<div class="empty-stage" style="margin:60px auto;">Your <strong>Curiosity Atlas</strong> grows automatically as you explore topics and build things with ${companionName}. Ask anything to light up your first Learning Stream!</div>`;
+        return;
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "streams-grid";
+
+      for (const s of streams) {
+        const card = document.createElement("div");
+        card.className = "stream-card";
+        card.style.borderTop = `3px solid ${s.color || "#6ea8fe"}`;
+
+        const head = document.createElement("div");
+        head.className = "stream-head";
+        const title = document.createElement("div");
+        title.className = "stream-title";
+        title.textContent = `${s.emoji || "✨"} ${s.title}`;
+        const contBtn = document.createElement("button");
+        contBtn.textContent = "Continue";
+        contBtn.onclick = () => sendChat(`Let's continue our "${s.title}" learning stream!`, s.id);
+        head.append(title, contBtn);
+        card.append(head);
+
+        const list = document.createElement("div");
+        list.className = "node-list";
+        const streamNodes = nodes.filter((n) => n.stream_id === s.id);
+        const lit = streamNodes.filter((n) => n.status === "lit").slice(-3);
+        const frontier = streamNodes.filter((n) => n.status === "frontier").slice(0, 3);
+
+        for (const n of lit) {
+          const btn = document.createElement("button");
+          btn.className = "node-btn lit";
+          btn.innerHTML = `<span>${n.kind === "artifact" ? "🛠" : "✦"} ${escapeHtml(n.title)}</span><span style="color:var(--muted);font-size:11px;">revisit</span>`;
+          btn.onclick = () => {
+            if (n.artifact_url) {
+              currentCanvas = { kind: "url", title: n.title, url: n.artifact_url, shareable: true };
+              setTab("canvas");
+            } else {
+              sendChat(`Let's revisit "${n.title}" from our ${s.title} stream.`, s.id);
+            }
+          };
+          list.append(btn);
+        }
+        for (const n of frontier) {
+          const btn = document.createElement("button");
+          btn.className = "node-btn frontier";
+          btn.innerHTML = `<span>🔒 ${escapeHtml(n.title)}</span><span style="font-size:11px;">explore</span>`;
+          btn.onclick = () => sendChat(`I want to unlock this idea in ${s.title}: "${n.title}"`, s.id);
+          list.append(btn);
+        }
+        card.append(list);
+        grid.append(card);
+      }
+      container.append(grid);
+
+      // Visual Constellation SVG
+      if (nodes.length > 0) {
+        const box = document.createElement("div");
+        box.className = "constellation-box";
+        box.innerHTML = "<h4>Knowledge Constellation</h4>";
+        const w = 720, h = Math.max(240, streams.length * 90 + 60);
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        svg.style.width = "100%";
+        svg.style.height = "auto";
+
+        const streamColor = Object.fromEntries(streams.map((s) => [s.id, s.color || "#6ea8fe"]));
+        const pos = {};
+        streams.forEach((s, si) => {
+          const sNodes = nodes.filter((n) => n.stream_id === s.id);
+          const yBase = 52 + si * 88;
+          sNodes.forEach((n, ni) => {
+            const x = 60 + ((ni * 135) % (w - 120));
+            const y = yBase + (ni % 2 === 0 ? -14 : 18);
+            pos[n.id] = { x, y, n };
+          });
+        });
+
+        for (const e of edges) {
+          const a = pos[e.from], b = pos[e.to];
+          if (!a || !b) continue;
+          const line = document.createElementNS(svgNS, "line");
+          line.setAttribute("x1", a.x); line.setAttribute("y1", a.y);
+          line.setAttribute("x2", b.x); line.setAttribute("y2", b.y);
+          line.setAttribute("stroke", e.kind === "bridge" ? "#f59e0b" : "#3a4460");
+          line.setAttribute("stroke-width", e.kind === "bridge" ? "2" : "1.5");
+          if (b.n.status === "frontier") line.setAttribute("stroke-dasharray", "4 4");
+          svg.append(line);
+        }
+
+        for (const { x, y, n } of Object.values(pos)) {
+          const g = document.createElementNS(svgNS, "g");
+          g.style.cursor = "pointer";
+          g.onclick = () => sendChat(`Let's explore "${n.title}"!`, n.stream_id);
+          const c = document.createElementNS(svgNS, "circle");
+          c.setAttribute("cx", x); c.setAttribute("cy", y);
+          c.setAttribute("r", n.status === "lit" ? "9" : "7");
+          c.setAttribute("fill", n.status === "lit" ? (streamColor[n.stream_id] || "#6ea8fe") : "#1b2030");
+          c.setAttribute("stroke", n.status === "lit" ? "#ffffff" : "#56617f");
+          c.setAttribute("stroke-width", n.status === "lit" ? "1.5" : "1.2");
+          if (n.status === "frontier") c.setAttribute("stroke-dasharray", "2 2");
+
+          const label = document.createElementNS(svgNS, "text");
+          label.setAttribute("x", x);
+          label.setAttribute("y", y + 22);
+          label.setAttribute("text-anchor", "middle");
+          label.setAttribute("fill", n.status === "lit" ? "#eef1f8" : "#8f98b2");
+          label.setAttribute("font-size", "10");
+          label.textContent = n.title.length > 22 ? n.title.slice(0, 21) + "…" : n.title;
+          g.append(c, label);
+          svg.append(g);
+        }
+        box.append(svg);
+        container.append(box);
+      }
+    }
+
+    function renderWorkshop(container) {
+      if (!currentProjects || currentProjects.length === 0) {
+        container.innerHTML = `<div class="empty-stage" style="margin:60px auto;">No shareable creations yet. Ask ${companionName} to build a game, simulation, or interactive story with you!</div>`;
+        return;
+      }
+      const grid = document.createElement("div");
+      grid.className = "workshop-grid";
+      for (const p of currentProjects) {
+        const card = document.createElement("div");
+        card.className = "project-card";
+        card.innerHTML = `<div class="slug">🛠 ${escapeHtml(p.slug)}</div><div class="date">${new Date(p.updated_at).toLocaleDateString()}</div>`;
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        const playBtn = document.createElement("button");
+        playBtn.className = "primary";
+        playBtn.textContent = "Open";
+        playBtn.onclick = () => {
+          currentCanvas = { kind: "url", title: p.slug, url: p.url, shareable: true };
+          setTab("canvas");
+        };
+        const copyBtn = document.createElement("button");
+        copyBtn.textContent = "Copy link";
+        copyBtn.onclick = async () => {
+          await navigator.clipboard.writeText(p.url);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => (copyBtn.textContent = "Copy link"), 1500);
+        };
+        actions.append(playBtn, copyBtn);
+        card.append(actions);
+        grid.append(card);
+      }
+      container.append(grid);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        ...opts,
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + token,
+          ...(opts.headers || {}),
+        },
+      });
+      if (res.status === 401) {
+        $("authOverlay").style.display = "flex";
+        throw new Error("Unauthorized");
+      }
+      return res.json();
+    }
+
+    async function openGuideDrawer() {
+      const data = await api("/api/guide/state");
+      const psel = $("presetSel");
+      psel.innerHTML = "";
+      for (const p of data.presets || []) {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = `${p.name} — ${p.description}`;
+        if (p.id === data.philosophy?.preset) opt.selected = true;
+        psel.append(opt);
+      }
+      const ssel = $("nudgeStreamSel");
+      ssel.innerHTML = '<option value="">Any stream</option>';
+      for (const s of currentGraph?.streams || []) {
+        const opt = document.createElement("option");
+        opt.value = s.id;
+        opt.textContent = `${s.emoji || "✨"} ${s.title}`;
+        ssel.append(opt);
+      }
+      $("philYaml").value = data.philosophy?.yaml || "";
+      $("nudgePre").textContent = data.nudge_seeds || "";
+      $("memoryPre").textContent = data.memory || "";
+      $("guideOverlay").style.display = "flex";
+    }
+
+    async function connect() {
+      if (!token) {
+        $("authOverlay").style.display = "flex";
+        return;
+      }
+      $("authOverlay").style.display = "none";
+      try {
+        const state = await api("/api/state");
+        if (state.instance) {
+          companionName = state.instance.companion || "Kukai";
+          document.title = `${companionName} Studio`;
+          $("brandTitle").textContent = companionName;
+          $("msgInput").placeholder = `Ask ${companionName} anything... (Enter to send)`;
+          const sel = $("senderSel");
+          sel.innerHTML = "";
+          const learnerOpt = document.createElement("option");
+          learnerOpt.value = state.instance.learner?.id || "learner";
+          learnerOpt.textContent = state.instance.learner?.name || "Learner";
+          sel.append(learnerOpt);
+          for (const g of state.instance.guides || []) {
+            if (g.id === learnerOpt.value) continue;
+            const opt = document.createElement("option");
+            opt.value = g.id;
+            opt.textContent = `${g.name} (${g.role})`;
+            sel.append(opt);
+          }
+        }
+        const isGuide = state.role === "guide";
+        $("senderSel").style.display = isGuide && $("senderSel").options.length > 1 ? "" : "none";
+        $("guideBtn").style.display = isGuide ? "" : "none";
+
+        $("messages").innerHTML = "";
+        for (const h of state.history || []) {
+          addMsg("user", h.sender, h.message);
+          if (h.reply) addMsg("bot", companionName, h.reply);
+        }
+        currentCanvas = state.canvas || { kind: "empty", title: "" };
+        currentGraph = state.graph || { streams: [], nodes: [], edges: [] };
+        currentProjects = state.projects || [];
+        // If canvas is empty and streams exist, start on Atlas!
+        if ((!currentCanvas || currentCanvas.kind === "empty") && currentGraph.streams?.length > 0) {
+          setTab("atlas");
+        } else {
+          renderStage();
+        }
+        $("tokensPill").textContent = `${Math.round((state.session?.context_tokens || 0) / 1000)}k / ${Math.round((state.session?.max_context || 120000) / 1000)}k tok`;
+      } catch {
+        return;
+      }
+
+      if (es) es.close();
+      es = new EventSource("/api/events?token=" + encodeURIComponent(token));
+      es.onopen = () => setStatus("Ready", "live");
+      es.onerror = () => setStatus("Reconnecting...", "");
+      es.onmessage = (e) => {
+        const ev = JSON.parse(e.data);
+        if (ev.type === "turn_start") {
+          setStatus("Thinking...", "busy");
+          $("stopBtn").style.display = "";
+          addMsg("user", ev.sender, ev.message);
+          streamingEl = addMsg("bot", companionName, "");
+        } else if (ev.type === "status") {
+          setStatus(ev.text || "Working...", "busy");
+        } else if (ev.type === "speak") {
+          if (ev.text) {
+            setStatus(ev.text, "busy");
+            addMsg("bot", `${companionName} (working)`, ev.text);
+            speakText(ev.text);
+          }
+        } else if (ev.type === "step") {
+          if (ev.state === "ACTIVE" && ev.step_type !== "agent_response") {
+            setStatus(`Working (${ev.step_type})...`, "busy");
+          }
+        } else if (ev.type === "delta") {
+          if (!streamingEl) streamingEl = addMsg("bot", companionName, "");
+          streamingEl.textContent += ev.text;
+          $("messages").scrollTop = $("messages").scrollHeight;
+        } else if (ev.type === "canvas") {
+          currentCanvas = ev.canvas;
+          if (ev.projects) currentProjects = ev.projects;
+          setTab("canvas");
+        } else if (ev.type === "graph") {
+          currentGraph = ev.graph;
+          if (activeTab === "atlas") renderStage();
+        } else if (ev.type === "reply") {
+          if (streamingEl) streamingEl.textContent = ev.text;
+          else if (ev.text) addMsg("bot", companionName, ev.text);
+          streamingEl = null;
+          setStatus("Ready", "live");
+          $("stopBtn").style.display = "none";
+          if (ev.projects) currentProjects = ev.projects;
+          if (ev.graph) currentGraph = ev.graph;
+          if (activeTab !== "canvas") renderStage();
+          if (typeof ev.context_tokens === "number") {
+            $("tokensPill").textContent = `${Math.round(ev.context_tokens / 1000)}k tok`;
+          }
+          if (ev.text) void speakText(ev.text);
+        } else if (ev.type === "stopped") {
+          if (streamingEl && !streamingEl.textContent) streamingEl.textContent = "(Stopped)";
+          streamingEl = null;
+          setStatus("Ready", "live");
+          $("stopBtn").style.display = "none";
+        } else if (ev.type === "error") {
+          addMsg("bot", "Error", ev.error || "Something went wrong");
+          streamingEl = null;
+          setStatus("Ready", "live");
+          $("stopBtn").style.display = "none";
+        }
+      };
+    }
+
+    $("authForm").onsubmit = (e) => {
+      e.preventDefault();
+      token = $("tokenInput").value.trim();
+      localStorage.setItem(TOKEN_KEY, token);
+      connect();
+    };
+    $("logoutBtn").onclick = () => {
+      $("tokenInput").value = "";
+      $("authOverlay").style.display = "flex";
+    };
+    $("guideBtn").onclick = () => void openGuideDrawer();
+    $("closeGuideBtn").onclick = () => ($("guideOverlay").style.display = "none");
+    $("addNudgeBtn").onclick = async () => {
+      const seed = $("nudgeInput").value.trim();
+      if (!seed) return;
+      const data = await api("/api/guide/nudge", {
+        method: "POST",
+        body: JSON.stringify({ seed, stream: $("nudgeStreamSel").value || undefined }),
+      });
+      $("nudgeInput").value = "";
+      $("nudgePre").textContent = data.nudge_seeds || "";
+    };
+    $("applyPresetBtn").onclick = async () => {
+      const data = await api("/api/guide/philosophy", {
+        method: "POST",
+        body: JSON.stringify({ preset: $("presetSel").value }),
+      });
+      $("philYaml").value = data.yaml || "";
+    };
+    $("savePhilBtn").onclick = async () => {
+      await api("/api/guide/philosophy", {
+        method: "POST",
+        body: JSON.stringify({ yaml: $("philYaml").value }),
+      });
+      $("savePhilBtn").textContent = "Saved!";
+      setTimeout(() => ($("savePhilBtn").textContent = "Save Philosophy"), 1400);
+    };
+    $("voiceToggleBtn").onclick = () => {
+      voiceEnabled = !voiceEnabled;
+      localStorage.setItem("kukai_voice", voiceEnabled ? "on" : "off");
+      if (!voiceEnabled) stopSpeech();
+      syncVoiceBtn();
+    };
+    $("micBtn").onclick = () => void toggleMic();
+    $("stopBtn").onclick = () => {
+      stopSpeech();
+      api("/api/stop", { method: "POST" });
+    };
+    $("resetBtn").onclick = async () => {
+      await api("/api/session/reset", { method: "POST" });
+      $("tokensPill").textContent = "0 tok";
+      addMsg("bot", "System", "Started a fresh conversation (memory & Atlas preserved).");
+    };
+    $("copyShareBtn").onclick = async () => {
+      if (!currentShareUrl) return;
+      await navigator.clipboard.writeText(currentShareUrl);
+      $("copyShareBtn").textContent = "Copied!";
+      setTimeout(() => ($("copyShareBtn").textContent = "Copy share link"), 1500);
+    };
+    $("chatForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const message = $("msgInput").value.trim();
+      if (!message) return;
+      $("msgInput").value = "";
+      await sendChat(message);
+    };
+    $("msgInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        $("chatForm").requestSubmit();
+      }
+    });
+
+    connect();
+  </script>
+</body>
+</html>

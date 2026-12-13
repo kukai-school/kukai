@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# trace — inspect Kukai's conversation log from your laptop (wakes VM if sleeping).
+#   TRACE_VM=kukai-maya agent/trace            last 20 turns
+#   TRACE_VM=kukai-maya agent/trace 50         last 50 turns
+#   TRACE_VM=kukai-maya agent/trace show <n>   full prompt, reply, tokens, and error for turn n
+set -euo pipefail
+VM="${TRACE_VM:?set TRACE_VM=<boxd-vm-name> (e.g. TRACE_VM=timabot-1 ./agent/trace)}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+boxd machine cp "$VM:agent-state/log.jsonl" "$tmp/log.jsonl" >/dev/null 2>&1
+
+if [ "${1:-}" != show ]; then
+	python3 - "$tmp/log.jsonl" "${1:-20}" <<'PY'
+import json, sys
+turns = [json.loads(l) for l in open(sys.argv[1]) if json.loads(l).get("kind") == "turn"]
+for i, t in list(enumerate(turns, 1))[-int(sys.argv[2]):]:
+    who = t.get("sender", "?")
+    ms = (t.get("ms") or 0) / 1000
+    tok = (t.get("context_tokens") or 0) // 1000
+    flag = " ERR" if t.get("error") else ""
+    msg = " ".join((t.get("message") or "").split())[:72]
+    print(f'{i:>4}  {t["t"][5:16].replace("T"," ")}  {who:<8} {ms:>5.1f}s  {tok:>4}k{flag}  {msg}')
+PY
+	exit 0
+fi
+
+n="${2:?usage: agent/trace show <n>}"
+python3 - "$tmp/log.jsonl" "$n" <<'PY'
+import json, sys
+turns = [json.loads(l) for l in open(sys.argv[1]) if json.loads(l).get("kind") == "turn"]
+t = turns[int(sys.argv[2]) - 1]
+print(f'== turn {sys.argv[2]}  {t["t"]}  from={t.get("sender")}  {(t.get("ms") or 0)/1000:.1f}s  ctx={t.get("context_tokens",0)} tok  conv={t.get("conversation_id")}')
+if t.get("steps"):
+    print(f'   steps: {" → ".join(t["steps"])}')
+print("\n-- message --")
+print(t.get("message", ""))
+print("\n-- reply --")
+print(t.get("reply", "(none)"))
+if t.get("error"):
+    print("\n-- error --")
+    print(t["error"])
+PY

@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# stream — manage Kukai's Learning Streams & Living Knowledge Graph mid-turn.
+#   stream add <id> "<Title>" [emoji]
+#   stream light <node_id> --stream <stream_id> --title "<Title>" [--kind topic|artifact] [--url <url>] [--summary "..."]
+#   stream sprout <node_id> --from <parent_id> --stream <stream_id> --title "<Question/Idea>" [--bridge-from <other_node_id>] [--summary "..."]
+set -euo pipefail
+
+API_URL="${KUKAI_API_URL:-${TIMABOT_API_URL:-http://127.0.0.1:8787}}"
+TOKEN="${KUKAI_INTERNAL_TOKEN:-${TIMABOT_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kukai turn)}}"
+
+post_graph() {
+	curl -sS --fail-with-body -X POST "$API_URL/internal/graph" \
+		-H "content-type: application/json" \
+		-H "x-kukai-internal-token: $TOKEN" \
+		-d "$1" >/dev/null
+}
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+	add)
+		id="${1:?usage: stream add <id> \"<Title>\" [emoji]}"
+		title="${2:?usage: stream add <id> \"<Title>\" [emoji]}"
+		emoji="${3:-✨}"
+		payload=$(jq -cn --arg id "$id" --arg title "$title" --arg emoji "$emoji" \
+			'{action:"stream", id:$id, title:$title, emoji:$emoji}')
+		post_graph "$payload"
+		echo "stream saved: $id ($title)"
+		;;
+	light)
+		id="${1:?usage: stream light <node_id> --stream <stream_id> --title \"<Title>\" [--kind topic|artifact] [--url <url>] [--summary \"...\"]}"
+		shift || true
+		stream_id="general"
+		title="$id"
+		kind="topic"
+		artifact_url=""
+		summary=""
+		while [ $# -gt 0 ]; do
+			case "$1" in
+				--stream) stream_id="${2:-general}"; shift 2 ;;
+				--title) title="${2:-$id}"; shift 2 ;;
+				--kind) kind="${2:-topic}"; shift 2 ;;
+				--url) artifact_url="${2:-}"; shift 2 ;;
+				--summary) summary="${2:-}"; shift 2 ;;
+				*) shift ;;
+			esac
+		done
+		payload=$(jq -cn --arg id "$id" --arg stream_id "$stream_id" --arg title "$title" \
+			--arg kind "$kind" --arg artifact_url "$artifact_url" --arg summary "$summary" \
+			'{action:"light", id:$id, stream_id:$stream_id, title:$title, kind:$kind}
+			 + (if $artifact_url != "" then {artifact_url:$artifact_url} else {} end)
+			 + (if $summary != "" then {summary:$summary} else {} end)')
+		post_graph "$payload"
+		echo "node lit: $id in $stream_id"
+		;;
+	sprout)
+		id="${1:?usage: stream sprout <node_id> --from <parent_id> --stream <stream_id> --title \"<Title>\" [--bridge-from <other_node_id>]}"
+		shift || true
+		stream_id="general"
+		title="$id"
+		from_id=""
+		bridge_from_id=""
+		summary=""
+		while [ $# -gt 0 ]; do
+			case "$1" in
+				--stream) stream_id="${2:-general}"; shift 2 ;;
+				--title) title="${2:-$id}"; shift 2 ;;
+				--from) from_id="${2:-}"; shift 2 ;;
+				--bridge-from) bridge_from_id="${2:-}"; shift 2 ;;
+				--summary) summary="${2:-}"; shift 2 ;;
+				*) shift ;;
+			esac
+		done
+		payload=$(jq -cn --arg id "$id" --arg stream_id "$stream_id" --arg title "$title" \
+			--arg from_id "$from_id" --arg bridge_from_id "$bridge_from_id" --arg summary "$summary" \
+			'{action:"sprout", id:$id, stream_id:$stream_id, title:$title}
+			 + (if $from_id != "" then {from_id:$from_id} else {} end)
+			 + (if $bridge_from_id != "" then {bridge_from_id:$bridge_from_id} else {} end)
+			 + (if $summary != "" then {summary:$summary} else {} end)')
+		post_graph "$payload"
+		echo "frontier sprout added: $id in $stream_id"
+		;;
+	*)
+		echo "usage: stream add|light|sprout ..." >&2
+		exit 1
+		;;
+esac
