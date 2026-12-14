@@ -28,18 +28,30 @@ This gives you two isolated automatic-HTTPS origins:
 
 ---
 
-## Step 2: Set Secrets & Env Vars (Never Put Secrets in Files)
+## Step 2: Set Secrets & Per-Instance Env Vars
 
-Generate two random tokens (a `GUARDIAN_TOKEN` / `PARENT_TOKEN` for guide/admin access, and a `LEARNER_TOKEN` for the learner's devices):
+`boxd env` is shared across all VMs in your account — ideal for `GEMINI_API_KEY`, while per-instance tokens and share URL belong in a `chmod 600 ~/agent-state/.env` file on each VM so multiple family instances never collide.
 
+1. Set `GEMINI_API_KEY` once for your `boxd` account (skip if already set):
+```bash
+boxd env set GEMINI_API_KEY --secret --scope private <<< "<YOUR_GEMINI_API_KEY>"
+```
+
+2. Generate per-instance tokens and write `~/agent-state/.env` (`chmod 600`) on `$VM`:
 ```bash
 GUARDIAN_TOKEN=$(openssl rand -hex 24)
 LEARNER_TOKEN=$(openssl rand -hex 24)
+SHARE_URL="https://share.${VM}.boxd.sh"   # or https://play.yourdomain.dev if using custom domains
 
-boxd env set GUARDIAN_TOKEN --secret --scope private <<< "$GUARDIAN_TOKEN"
-boxd env set LEARNER_TOKEN --secret --scope private <<< "$LEARNER_TOKEN"
-boxd env set GEMINI_API_KEY --secret --scope private <<< "<YOUR_GEMINI_API_KEY>"
-boxd env set KUKAI_SHARE_URL "https://share.${VM}.boxd.sh" --scope private
+boxd machine exec "$VM" -- bash -lc "
+  mkdir -p ~/agent-state
+  umask 077
+  cat > ~/agent-state/.env <<EOF
+GUARDIAN_TOKEN=${GUARDIAN_TOKEN}
+LEARNER_TOKEN=${LEARNER_TOKEN}
+KUKAI_SHARE_URL=${SHARE_URL}
+EOF
+"
 ```
 
 *(Save `GUARDIAN_TOKEN` and `LEARNER_TOKEN` in your password manager!)*
@@ -107,7 +119,11 @@ Keep the Studio app and public shareable creations on **two separate origins** s
 
 ## Updating Later
 
-From your laptop:
+On the VM (or via `boxd machine exec "$VM" -- bash -lc 'kukai update'`):
+```bash
+kukai update
+```
+Or from a local checkout on your laptop:
 ```bash
 DEPLOY_VM=kukai-maya ./agent/deploy
 ```

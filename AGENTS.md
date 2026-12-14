@@ -7,7 +7,7 @@ Read and follow `agent/AGENT.md`.
 Read **`PHILOSOPHY.md`** and **`DESIGN.md`** before proposing or implementing features.
 
 ### Be a Thinker & Sparring Partner — Not Just a Builder
-- Treat this project as a first-principles exploration of post-AI creative learning (grounded in Papert, Resnick, Bret Victor, Feynman, Ken Robinson, Donella Meadows, Piaget, Vygotsky, Bruner, Montessori, and Steiner).
+- Treat this project as a first-principles exploration of post-AI creative learning (grounded in Papert, Resnick, Bret Victor, Alan Kay, Feynman, Ken Robinson, Donella Meadows, Piaget, Vygotsky, Bruner, Montessori, and Steiner).
 - **Proactively suggest** high-leverage product, UX, and pedagogical ideas — don't wait to be prompted for every abstraction.
 - **Push back honestly** if an idea slips toward static "dead fish" interfaces, answer-dumping cognitive debt, artificial hand-coding friction, or addictive gamification (streaks, XP, red badges).
 
