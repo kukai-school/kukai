@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { InstanceConfig } from "./config.ts";
 import type { KnowledgeGraph } from "./graph.ts";
@@ -37,7 +37,12 @@ export function compileSessionContext(opts: {
 							.slice(0, 3)
 							.map((n) => n.title);
 						const planPart = s.plan ? ` | plan: ${s.plan}` : "";
-						return `- ${s.emoji} ${s.title} (${s.id}): lit=[${lit.join(", ") || "none"}] | frontier=[${frontier.join(", ") || "none"}]${planPart}`;
+						const streamDir = join(stateDir, "streams", s.id);
+						const files = existsSync(streamDir)
+							? readdirSync(streamDir).filter((f) => !f.startsWith(".")).slice(0, 6)
+							: [];
+						const filesPart = files.length > 0 ? ` | notes: [${files.join(", ")}]` : "";
+						return `- ${s.emoji} ${s.title} (${s.id}): lit=[${lit.join(", ") || "none"}] | frontier=[${frontier.join(", ") || "none"}]${planPart}${filesPart}`;
 					})
 					.join("\n");
 

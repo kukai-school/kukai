@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { atomicWriteFileSync } from "./fs-utils.ts";
 
@@ -50,12 +50,20 @@ function slugify(raw: string): string {
 }
 
 export class GraphStore {
+	private stateDir: string;
 	private file: string;
 	private graph: KnowledgeGraph;
 
 	constructor(stateDir: string) {
+		this.stateDir = stateDir;
 		this.file = join(stateDir, "knowledge_graph.json");
 		this.graph = this.load();
+	}
+
+	ensureStreamDir(streamId: string): string {
+		const dir = join(this.stateDir, "streams", slugify(streamId));
+		mkdirSync(dir, { recursive: true });
+		return dir;
 	}
 
 	private load(): KnowledgeGraph {
@@ -97,6 +105,7 @@ export class GraphStore {
 	}): LearningStream {
 		const id = slugify(input.id || input.title);
 		const now = new Date().toISOString();
+		this.ensureStreamDir(id);
 		const existing = this.graph.streams.find((s) => s.id === id);
 		if (existing) {
 			if (input.title) existing.title = input.title;

@@ -79,6 +79,10 @@ Whenever Kukai generates an interactive HTML widget, diagram, simulation, or Con
 - Prefer **responsive layouts** that work on both iPad and desktop without horizontal scroll.
 - Use the Bauhaus accent palette (`#2563EB`, `#10B981`, `#EAB308`, `#EF4444`) sparingly and purposefully to encode meaning (forces, variables, chord tones, states).
 - Support `prefers-color-scheme` (or clean high-contrast dark canvas for space/physics simulations).
+- **Live Canvas State Bridge (`kukai:state`):** Interactive simulations, toys, and games should report their current state to the Studio parent window whenever parameters or game state change so Kukai sees what the learner just tried:
+  ```js
+  window.parent.postMessage({ type: "kukai:state", state: { gravity: 9.8, speed: 0.4, status: "crashed" } }, "*");
+  ```
 
 ---
 

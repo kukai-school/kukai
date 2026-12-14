@@ -227,6 +227,7 @@ type QueueItem = {
 	sender: string;
 	message: string;
 	stream?: string;
+	canvas_state?: Record<string, unknown> | string;
 };
 
 const queue: QueueItem[] = [];
@@ -307,7 +308,17 @@ async function drain() {
 	const started = Date.now();
 	const isNewSession = !session.conversation_id;
 	const streamAttr = item.stream ? ` stream="${item.stream}"` : "";
-	const tagged = `<message from="${item.sender}"${streamAttr} time="${new Date().toISOString()}">\n${item.message}\n</message>`;
+	let canvasStateBlock = "";
+	if (item.canvas_state !== undefined) {
+		const rawState =
+			typeof item.canvas_state === "string"
+				? item.canvas_state
+				: JSON.stringify(item.canvas_state);
+		if (rawState && rawState !== "{}") {
+			canvasStateBlock = `\n<canvas_state title="${currentCanvas.title || "Canvas"}">${rawState.slice(0, 2000)}</canvas_state>`;
+		}
+	}
+	const tagged = `<message from="${item.sender}"${streamAttr} time="${new Date().toISOString()}">\n${item.message}${canvasStateBlock}\n</message>`;
 	let prefix = "";
 	if (isNewSession) {
 		prefix = buildNewSessionNote();
@@ -1060,8 +1071,12 @@ Bun.serve({
 					? (matchedGuide?.id ?? GUIDE.id)
 					: CONFIG.learner.id;
 			const stream = typeof body?.stream === "string" && body.stream.trim() ? body.stream.trim() : undefined;
+			const canvas_state =
+				body?.canvas_state && (typeof body.canvas_state === "object" || typeof body.canvas_state === "string")
+					? body.canvas_state
+					: undefined;
 			const turnId = `t_${Date.now()}_${randomBytes(3).toString("hex")}`;
-			queue.push({ id: turnId, sender, message, stream });
+			queue.push({ id: turnId, sender, message, stream, canvas_state });
 			void drain();
 			return jsonRes({ ok: true, turn_id: turnId, sender, stream: stream ?? null, queued: queue.length });
 		}

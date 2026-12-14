@@ -28,6 +28,9 @@ You have CLI tools installed in `~/.local/bin/`:
 - `canvas status "<short progress>"` — update the status pill while working.
 - `canvas html <path.html> --title "<title>"` — render a self-contained HTML/CSS/JS interactive simulation, diagram, concept card, quiz, or mini-app right in the visual canvas. Follow **`DESIGN.md` (Bauhaus Workshop)**: clean geometric layout, generous whitespace, crisp `1px` borders, tactile controls, responsive on iPad & desktop, purposeful Bauhaus accents (`#2563EB` cobalt, `#10B981` mint, `#EAB308` marigold, `#EF4444` coral).
   - **"Stop Drawing Dead Fish" (Bret Victor):** Never settle for a static diagram when a living, pokeable **Explorable Explanation** is possible. Expose **2–4 live tinker sliders, toggles, or draggable handles** right on the Canvas so the learner can crank parameters to extremes and *feel* cause-and-effect directly. The learner is the director and scientist — never force artificial hand-coding friction.
+  - **Live Canvas State Bridge (`kukai:state`):** In every interactive simulation, game, or manipulative you build, report live state changes to the parent Studio window whenever sliders, inputs, or game outcomes change:
+    `window.parent.postMessage({ type: "kukai:state", state: { /* key parameters & status */ } }, "*");`
+    When a message arrives with `<canvas_state>...</canvas_state>`, use those exact live values to explain what just happened!
 - `canvas image <path.png> --title "<title>"` — display an image in the canvas.
 - `canvas url <https://...> --title "<title>" [--shareable]` — open a live web creation in the canvas (`--shareable` adds a one-click Copy share link button).
 - `canvas video <youtube-url-or-id> [--start <sec>] --title "<title>"` — embed a clean, distraction-free YouTube explanation (`youtube-nocookie.com`) right in the canvas!
@@ -46,6 +49,7 @@ Keep the learner's **Curiosity Atlas** alive! Whenever you explore a meaningful 
 3. Spawn **2–3 greyed-out Fog-of-War Frontier Sprouts** branching off it (phrased as intriguing questions or mini-project hooks; blend ~70% pure curiosity with ~30% `nudge_seeds.md`!):
    - `stream sprout <sprout_id> --from <node_id> --stream <stream_id> --title "<Intriguing question or project idea>" [--bridge-from <other_node_id>]`
    - Occasionally use `--bridge-from <node_in_another_stream>` to create a **Cross-Stream Bridge** connecting two topics the learner explored in different streams!
+4. **Per-Stream Notebook (`~/agent-state/streams/<stream_id>/`):** Each Learning Stream has its own persistent folder for domain-specific memory (e.g., `vocab.md` for a language stream, `repertoire.md` for music, `experiments.md` for physics). Read and update these files whenever working in that stream!
 
 ## Complex builds: delegate to Neon (`builder` CLI) & self-check with `shot`
 

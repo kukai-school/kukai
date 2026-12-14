@@ -28,7 +28,7 @@ export async function runReflectionPass(input: ReflectInput): Promise<{ ok: bool
 		"1. Read ~/agent-state/memory/MEMORY.md, ~/agent-state/learner_profile.md, ~/agent-state/nudge_seeds.md, and ~/agent-state/knowledge_graph.json.",
 		"2. If any durable new facts about the learner's interests, preferences, or breakthroughs appeared in the transcript below, update ~/agent-state/memory/MEMORY.md cleanly (keep it under ~100 lines).",
 		"3. If you observed anything about *how* this learner learns best (what entry points, metaphors, or pacing clicked or didn't), refine ~/agent-state/learner_profile.md.",
-		"4. Ensure major topics explored in the transcript are lit in the Knowledge Graph via `stream light`, each lit topic has 2-3 intriguing greyed-out Frontier Sprouts via `stream sprout` (blending ~70% curiosity + ~30% nudge_seeds.md, plus occasional Cross-Stream Bridges), and keep each active stream's tailored Living Plan fresh via `stream plan`.",
+		"4. Ensure major topics explored in the transcript are lit in the Knowledge Graph via `stream light`, each lit topic has 2-3 intriguing greyed-out Frontier Sprouts via `stream sprout` (blending ~70% curiosity + ~30% nudge_seeds.md, plus occasional Cross-Stream Bridges), keep each active stream's tailored Living Plan fresh via `stream plan`, and update any domain-specific stream notebook files in ~/agent-state/streams/<stream_id>/ (e.g. vocab.md, repertoire.md, experiments.md) when relevant.",
 		"5. Output ONLY a concise 3-5 bullet Guide Digest (what the learner explored, what clicked, and 2 great dinner-table / reflection questions).",
 		"",
 		"Recent session transcript:",

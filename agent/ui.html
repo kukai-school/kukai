@@ -490,6 +490,7 @@
     let companionName = "Kukai";
     let activeTab = "canvas";
     let currentCanvas = { kind: "empty", title: "" };
+    let latestCanvasState = null;
     let currentGraph = { streams: [], nodes: [], edges: [] };
     let currentProjects = [];
     let es = null;
@@ -587,11 +588,23 @@
       void drainSpeechQueue();
     }
 
+    // Listen for live state reports from interactive Canvas iframes (`kukai:state`)
+    window.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "kukai:state" && ev.data.state !== undefined) {
+        latestCanvasState = ev.data.state;
+      }
+    });
+
     async function sendChat(message, stream) {
       const sender = $("senderSel").value || undefined;
       await api("/api/chat", {
         method: "POST",
-        body: JSON.stringify({ message, sender, stream }),
+        body: JSON.stringify({
+          message,
+          sender,
+          stream,
+          canvas_state: activeTab === "canvas" && latestCanvasState ? latestCanvasState : undefined,
+        }),
       });
     }
 
@@ -1021,6 +1034,7 @@
           $("messages").scrollTop = $("messages").scrollHeight;
         } else if (ev.type === "canvas") {
           currentCanvas = ev.canvas;
+          latestCanvasState = null;
           if (ev.projects) currentProjects = ev.projects;
           setTab("canvas");
         } else if (ev.type === "graph") {
