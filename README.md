@@ -5,16 +5,18 @@
 <h1 align="center">Kukai</h1>
 
 <p align="center">
-  <strong>A creative learning studio and AI thinking partner for curious minds of all ages.</strong><br/>
-  <a href="https://kukai.school">kukai.school</a> · Built for the <em>Imagine → Create → Play → Share → Reflect</em> spiral
+  <strong>Poke the universe.</strong><br/>
+  A curiosity engine for the post-AI world · <a href="https://kukai.school">kukai.school</a>
 </p>
+
+> *"Study hard what interests you the most in the most undisciplined, irreverent and original manner possible."* — Richard Feynman
 
 ---
 
 ## Why Kukai Exists
 
-Most educational AI today falls into one of two traps:
-1. **Answer machines** that hand over polished solutions on demand — eliminating the productive struggle that builds real understanding.
+AI gave us instant answers. Most educational AI today falls into one of two traps:
+1. **Answer machines** that hand over polished solutions on demand — robbing learners of what Feynman called ***the pleasure of finding things out***.
 2. **Digital worksheets** that drill a rigid syllabus through streaks, points, and multiple-choice boxes — turning curiosity into compliance.
 
 In his landmark paper [*All I Really Need to Know (About Creative Thinking) I Learned (By Studying How Children Learn) in Kindergarten*](https://web.media.mit.edu/~mres/papers/kindergarten-learning-approach.pdf), MIT's **Mitchel Resnick** argued that the best learning at *every* age looks like a great kindergarten workshop: learners **imagine** something they care about, **create** a real artifact, **play** with it by poking and testing ideas, **share** it with others, and **reflect** on what happened — spiraling back to imagine something even richer.
