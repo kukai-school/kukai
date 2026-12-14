@@ -5,58 +5,53 @@
 <h1 align="center">Kukai</h1>
 
 <p align="center">
-  <strong>Poke the universe.</strong><br/>
-  A curiosity engine for the post-AI world · <a href="https://kukai.school">kukai.school</a>
+  <strong>Poke the universe.</strong> · <a href="https://kukai.school">kukai.school</a>
 </p>
 
-> *"Study hard what interests you the most in the most undisciplined, irreverent and original manner possible."* — Richard Feynman
+---
+
+Most learning experiences today are built to maximize skill or knowledge acquisition. In a post-AI world, that is a meaningless goal. Kukai is an open-source, self-hostable curiosity engine for the post-AI world — built around a different objective: maximizing [the pleasure of finding things out](https://archive.org/details/ThePleasureOfFindingThingsOut_201809), with a companion that adapts to what you are interested in and how you learn best.
+
+## Principles
+
+1. **Optimize for the pleasure of finding things out.** Answers are cheap now; curiosity is not. Keep the spark alive longer than the explanation. *(Richard Feynman)*
+2. **Don't draw dead fish.** If an idea can be poked, dragged, broken, and rebuilt as a live model, don't trap it in a wall of text. *(Bret Victor · Seymour Papert)*
+3. **A new perspective is worth 80 IQ points.** Treat the computer as a dynamic medium, not paper under glass — build instruments that let you see a system from a new angle. *(Alan Kay)*
+4. **Creativity is as important as literacy.** Math and physics are only half the universe. Jazz harmony, sketching, poetry, and story belong on the same workbench. *(Ken Robinson)*
+5. **Instruction is often the obstacle.** Follow the spark, prepare the environment, keep the floor low and the ceiling high. Never force Chapter 1 of a generic textbook. *(Maria Montessori · Mitchel Resnick)*
+6. **Look for the system, not just the fact.** Real understanding lives in feedback loops, leverage points, and bridges between worlds — like how guitar strings explain wave physics. *(Donella Meadows)*
+7. **No gates, no caste, no single craft.** Named after [**Kūkai**](https://en.wikipedia.org/wiki/K%C5%ABkai) (空海, 774–835) — polymath, calligrapher, engineer, and founder of *Shugei Shuchi-in*, Japan's first school open to everyone regardless of background.
+8. **No dogma — rewrite the rules.** Start from 6 editable presets (*Constructionist*, *Montessori*, *Waldorf*, *Socratic*, *Feynman*, *Mastery*) or write your own `philosophy.yaml`. One learner, optional Guides (parent, mentor, or self).
 
 ---
 
-## Why Kukai Exists
+## How Kukai Works
 
-AI gave us instant answers. Most educational AI today falls into one of two traps:
-1. **Answer machines** that hand over polished solutions on demand — robbing learners of what Feynman called ***the pleasure of finding things out***.
-2. **Digital worksheets** that drill a rigid syllabus through streaks, points, and multiple-choice boxes — turning curiosity into compliance.
-
-In his landmark paper [*All I Really Need to Know (About Creative Thinking) I Learned (By Studying How Children Learn) in Kindergarten*](https://web.media.mit.edu/~mres/papers/kindergarten-learning-approach.pdf), MIT's **Mitchel Resnick** argued that the best learning at *every* age looks like a great kindergarten workshop: learners **imagine** something they care about, **create** a real artifact, **play** with it by poking and testing ideas, **share** it with others, and **reflect** on what happened — spiraling back to imagine something even richer.
-
-That idea stands on the shoulders of **Seymour Papert's Constructionism**: people don't learn deeply by passively absorbing explanations. We build internal mental models by building external **"objects to think with"** — simulations, games, stories, diagrams, and experiments that we can touch, break, debug, and fall in love with.
-
-**Kukai** brings Papert and Resnick's studio into the era of multimodal, agentic AI. Named after **Kūkai** (空海, 774–835) — the polymath calligrapher, engineer, and educator who founded *Shugei Shuchi-in*, Japan's first school open to everyone regardless of class — Kukai is a private, self-hosted learning partner for a **10-year-old building orbital physics games** *or* a **40-year-old exploring jazz harmony**.
+- **Voice + Live Pokeable Canvas:** Talk naturally in any language while Kukai builds interactive simulations, math manipulatives, visualizers, playable games, or curated distraction-free video embeds right on your screen. When you move a slider or crash an orbit, the canvas reports its live state back to Kukai so it sees what you just tried.
+- **Learning Streams & Curiosity Atlas:** Open Kukai to an *"Ask anything..."* bar alongside 3–5 active **Learning Streams** (e.g. *Orbital Physics*, *Jazz Harmony*, *Spanish*). Every explored topic lights up and dynamically sprouts **2–3 Fog-of-War Frontier Nodes** — plus occasional **Cross-Stream Bridges** connecting separate worlds. Each stream keeps its own living plan and notebook folder.
+- **Configurable Philosophy & Living Learner Profile:** Start from 6 presets (*Constructionist Studio*, *Montessori Prepared Studio*, *Calm Waldorf Rhythm*, *Socratic Explorer*, *Feynman First-Principles*, *Structured Spiral & Mastery*) or write your own `philosophy.yaml`. Over time, Kukai updates `learner_profile.md` with how *this* person learns best.
+- **The Workshop & Remixing:** Every game, simulation, or interactive story gets a clean, private-data-free share URL on an isolated origin (`~/public/<slug>/`) — and 1-click **Remix** to fork and evolve it further.
+- **Calm-Tech Defaults:** Zero streaks, XP bars, loot boxes, or red notification badges. Plain SQLite, Markdown, and JSON on your own machine.
 
 ---
 
-## The Creative Learning Spiral in Kukai
+## Roles
 
-Kukai is designed around Resnick's **4 P's** (*Projects, Passion, Peers, Play*) and **Low Floor, High Ceiling, Wide Walls**:
+Every Kukai instance has one **Learner** and zero or more optional **Guides**:
 
-| Principle | How Kukai Brings It to Life |
-| :--- | :--- |
-| **Objects to Think With** *(Projects)* | **Dual-Channel Voice + Live Generative UI Canvas.** Talk naturally in any language while Kukai builds interactive simulations, math manipulatives, concept cards, games, or curated distraction-free video explanations right on your screen. |
-| **Follow the Spark** *(Passion)* | **Learning Streams & Living Knowledge Graph (Atlas).** Open Kukai to an *"Ask anything..."* bar alongside 3–5 active **Learning Streams** (e.g. *Space Games*, *How Rockets Work*, *Jazz Harmony*). Every explored topic lights up and dynamically sprouts **2–3 greyed-out Fog-of-War Frontier Nodes** — and occasional **Cross-Stream Bridges** connecting two separate worlds (like *Jazz* + *Physics* → *Harmonic Overtones*). |
-| **Hard Fun & Tinkering** *(Play)* | **Co-Builder, Never Ghostwriter.** Kukai keeps the learner in the driver's seat — asking them to make design choices, predict what happens when a variable changes, and step down from abstract symbols to interactive toys whenever an idea feels stuck (Bruner's *Enactive → Iconic → Symbolic* ladder). |
-| **Making for Real People** *(Peers)* | **The Workshop (`~/public/<slug>/`).** Every game, simulation, or interactive story gets a clean, private-data-free share link on an isolated origin so learners can share their creations with friends and family. |
-| **Reflect & Adapt** *(Continuity)* | **Living Learner Profile & Philosophy.** Start from 6 configurable presets (*Constructionist Studio*, *Montessori Prepared Studio*, *Calm Waldorf Rhythm*, *Socratic Explorer*, *Feynman First-Principles*, *Structured Spiral & Mastery*) in `philosophy.yaml`. Over time, Kukai refines `learner_profile.md` (how *this* person learns best) and adapts each Learning Stream's **Living Plan** — never defaulting to a generic textbook Chapter 1. |
-
----
-
-## One Model for All Ages: `Learner` + Optional `Guide(s)`
-
-Kukai doesn't split into a dumbed-down "kids mode" and a separate "adult mode." Every instance has one **Learner** and zero or more optional **Guides**:
-
-- **Parent-Guided (`guardian`):** Parents configure `philosophy.yaml`, set kid-safe boundaries, drop gentle **Nudge Seeds** (*"Weave in fractions if a game or recipe comes up"*), and receive calm **Guide Digests** (what clicked + dinner-table questions) — without hovering or surveillance.
-- **Self-Guided (`self`):** Adults run their own Kukai instance, tune their own philosophy and Learning Streams, and get weekly reflection digests.
-- **Mentor-Assisted (`mentor`):** Invite a human teacher or coach (music, math, language) to see active streams and drop Nudge Seeds between lessons.
+- **Learner:** Talks, pokes, builds, explores the Atlas, and shares creations from the Workshop.
+- **Guide (`guardian`):** Parents configure `philosophy.yaml`, quiet hours, and gentle **Nudge Seeds** (*"Weave in fractions if a game or recipe comes up"*), and read calm **Guide Digests** (what clicked + dinner-table questions) — without hovering or surveillance.
+- **Guide (`self`):** Independent learners tune their own philosophy, streams, and weekly reflection digests.
+- **Guide (`mentor`):** Invite a human teacher or coach (music, math, language) to follow active streams and drop Nudge Seeds between lessons.
 
 ---
 
 ## Quickstart (`boxd` + `agy`)
 
-Kukai is intentionally opinionated around [**boxd**](https://boxd.sh) (persistent Linux microVMs with automatic HTTPS, isolated `api` + `share` origins, and `auto-hibernate`) and **Antigravity (`agy`)**.
+For now, Kukai is intentionally opinionated around [**boxd**](https://boxd.sh) (persistent Linux microVMs with automatic HTTPS, isolated `api` + `share` origins, and `auto-hibernate`) and **Antigravity (`agy`)**.
 
 ### Option A — Tell Your AI Coding Agent
-Point Antigravity, Claude Code, Codex, or Cursor at this repo and say:
+Point Antigravity, Claude Code, Codex, or Cursor at this repo (or copy the prompt from [kukai.school](https://kukai.school)) and say:
 > *"Follow `DEPLOY.md` to deploy a fresh Kukai instance on a new `boxd` VM for my 10-year-old."*
 
 ### Option B — Manual Setup (~3 minutes)
@@ -64,26 +59,34 @@ See [**DEPLOY.md**](./DEPLOY.md) for the complete step-by-step setup, HTTPS prox
 
 ---
 
-## Architecture: Clean Code vs. Private State
+## Architecture & Updates
 
-Everything personal lives outside the git repo, so updating Kukai is always a conflict-free `git pull --ff-only && reload` with automatic rollback if `/health` fails.
+Everything personal lives outside the git repo, so updating Kukai is one command:
+
+```bash
+kukai update
+```
+
+`kukai update` pulls upstream (`git pull --ff-only`), validates the build, waits for any active turn to finish, reloads the service, and **automatically rolls back** to `last-good-commit` if `/health` fails.
 
 ```
 ~/kukai/                  # Generic Kukai codebase
 ├── DESIGN.md             # Bauhaus Workshop design system (Light + Dark)
+├── PHILOSOPHY.md         # Pedagogical & co-design compass
 ├── DEPLOY.md             # Human + AI-agent deployment guide
-├── presets/              # 4 Learning Philosophy presets (YAML)
+├── presets/              # 6 editable Learning Philosophy presets (YAML)
 ├── docs/                 # PRD, landscape research, hosted unit economics
 └── agent/
     ├── server.ts         # Bun HTTP + SSE server (API + isolated Share server)
+    ├── db.ts             # SQLite + FTS5 conversation & activity store
     ├── runner.ts         # Thin Antigravity (agy) subprocess runner
     ├── prompt.ts         # Dynamic session context compiler
-    ├── config.ts         # Unified Learner + Guides config loader
+    ├── config.ts         # Learner, Guides, voice & guardrails loader
     ├── philosophy.ts     # Loads philosophy.yaml, learner_profile.md, nudge_seeds.md
-    ├── graph.ts          # Learning Streams & Living Knowledge Graph store
+    ├── graph.ts          # Learning Streams, Living Plans & Curiosity Atlas
     ├── reflect.ts        # Async post-session reflection & Guide Digest generator
     ├── ui.html           # Bauhaus Studio PWA (Canvas, Atlas, Workshop, Guide Drawer)
-    └── canvas, say, imagine, builder, shot, stream, recall, reload, setup.sh
+    └── kukai, canvas, say, imagine, builder, shot, stream, recall, reload, setup.sh
 
 ~/agent-state/            # Private instance state (never committed to git)
 ├── config.json           # Learner, guides, companion name, voice, languages
@@ -91,18 +94,12 @@ Everything personal lives outside the git repo, so updating Kukai is always a co
 ├── learner_profile.md    # Living "how I learn best" profile
 ├── nudge_seeds.md        # Gentle curiosity seeds from guides or self
 ├── knowledge_graph.json  # Learning Streams, Living Plans & Curiosity Atlas
+├── kukai.db              # SQLite + FTS5 searchable conversation log
+├── streams/<id>/         # Per-stream notebooks (vocab, formulas, sketches)
 └── memory/               # MEMORY.md & journal.md
 
 ~/public/<slug>/          # Static shareable creations (served on isolated share origin)
 ```
-
----
-
-## Calm-Tech Commitments
-
-- **No addictive loops:** Zero streaks, XP bars, loot boxes, or red notification badges.
-- **No escape hatch:** Learners stay inside their studio rather than bouncing into an unguarded answer-bot.
-- **Private by design:** Plain Markdown and JSON files on your own VM — exportable anytime, never sold or used for ads.
 
 ---
 

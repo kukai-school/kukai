@@ -17,7 +17,7 @@ for t in bun jq agy git curl; do
 	command -v "$t" >/dev/null || echo "MISSING: $t"
 done
 mkdir -p "$HOME/.local/bin" "$STATE/memory" "$STATE/media" "$STATE/canvas" "$HOME/public"
-for f in canvas imagine say shot builder stream recall reload; do
+for f in canvas imagine say shot builder stream recall reload kukai; do
 	[ -f "$AGENT/$f" ] && install -m 755 "$AGENT/$f" "$HOME/.local/bin/$f"
 done
 install -m 755 "$AGENT/run.sh" "$HOME/.local/bin/kukai-server"
