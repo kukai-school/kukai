@@ -94,7 +94,7 @@
     }
     .pill.live { color: var(--mint); border-color: color-mix(in srgb, var(--mint) 40%, var(--border)); }
     .pill.busy { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-    .pill.mono { font-family: var(--font-mono); font-size: 11px; }
+    .pill.mono { font-family: var(--font-mono); font-size: 11px; opacity: 0.72; }
 
     button {
       font-family: var(--font-sans);
@@ -106,9 +106,14 @@
       font-size: 13px;
       font-weight: 500;
       cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
     }
     button:hover { border-color: var(--accent); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      outline-offset: 1px;
+      border-color: var(--accent);
+    }
     button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
     button.danger { color: var(--coral); border-color: color-mix(in srgb, var(--coral) 50%, var(--border)); }
     button.tab { border-radius: 999px; padding: 5px 13px; font-size: 12.5px; color: var(--muted); background: transparent; }
@@ -236,13 +241,21 @@
       color: var(--text);
     }
 
-    /* Onboarding & Guide Drawer Forms */
+    /* Guide / Settings Drawer Forms */
+    .drawer-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .drawer-pane { display: none; flex-direction: column; gap: 14px; }
+    .drawer-pane.active { display: flex; }
     .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 560px) { .field-grid { grid-template-columns: 1fr; } }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label { font-size: 11px; color: var(--muted); font-weight: 600; }
-    .field input, .field select, .field textarea {
-      width: 100%;
+    .card input, .card select, .card textarea {
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
@@ -251,9 +264,31 @@
       font-size: 13px;
       font-family: inherit;
     }
+    .field input, .field select, .field textarea { width: 100%; }
     .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
-    .check-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
-    .divider { border-top: 1px solid var(--border); margin: 4px 0; }
+    .check-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; padding: 0; }
+    .divider { border-top: 1px solid var(--border); margin: 2px 0; }
+    details.opt-section {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+    }
+    details.opt-section summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    details.opt-section summary::-webkit-details-marker { display: none; }
+    details.opt-section summary::after { content: "▾"; color: var(--muted); font-size: 12px; }
+    details.opt-section[open] summary::after { content: "▴"; }
+    details.opt-section .opt-body { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
     .stream-manage-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
     .stream-chip {
       display: inline-flex;
@@ -275,52 +310,6 @@
       border-radius: 999px;
     }
     .stream-chip button:hover { color: var(--coral); }
-
-    .wizard { max-width: 660px; max-height: 90dvh; overflow-y: auto; gap: 14px; }
-    .wizard-steps { display: flex; gap: 6px; align-items: center; }
-    .wizard-step-dot {
-      flex: 1;
-      height: 4px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      transition: background 0.2s ease;
-    }
-    .wizard-step-dot.active { background: var(--accent); border-color: var(--accent); }
-    .preset-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
-    .preset-card {
-      text-align: left;
-      padding: 10px 11px;
-      border-radius: 10px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .preset-card.selected {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-    }
-    .preset-card .pname { font-weight: 700; font-size: 13px; color: var(--text); }
-    .preset-card .pdesc { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
-    .starter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
-    .starter-chip {
-      text-align: left;
-      padding: 10px;
-      border-radius: 10px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .starter-chip.selected {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-    }
-    .starter-chip .stitle { font-weight: 700; font-size: 13px; color: var(--text); }
-    .starter-chip .smeta { font-size: 11px; color: var(--muted); line-height: 1.35; }
     .code-box {
       display: flex;
       align-items: center;
@@ -335,7 +324,9 @@
       overflow-x: auto;
     }
     .code-box code { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .hint a { color: var(--accent); text-decoration: none; font-weight: 500; }
+    .hint a:hover { text-decoration: underline; }
     .node-list { display: flex; flex-direction: column; gap: 6px; }
     .node-btn {
       text-align: left;
@@ -410,11 +401,20 @@
       max-width: 90%;
       padding: 10px 14px;
       border-radius: 12px;
-      line-height: 1.48;
+      line-height: 1.52;
       font-size: 14px;
       white-space: pre-wrap;
       word-break: break-word;
     }
+    .msg .body strong { font-weight: 600; }
+    .msg .body code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--surface-2) 85%, transparent);
+    }
+    .msg.user .body code { background: rgba(255, 255, 255, 0.18); }
     .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); }
     .msg.user .meta { color: rgba(255, 255, 255, 0.78); }
     .msg.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
@@ -585,289 +585,172 @@
   <div id="guideOverlay" class="overlay" style="display:none">
     <div class="card drawer">
       <div class="row" style="justify-content:space-between;">
-        <h3>Guide Studio</h3>
-        <div class="row">
-          <button id="reopenOnboardBtn" style="font-size:12px;">Onboarding Wizard</button>
-          <button id="closeGuideBtn">Close</button>
-        </div>
+        <h3 id="drawerTitle">Guide Studio</h3>
+        <button id="closeGuideBtn">Close</button>
       </div>
-      <div>
-        <h4>Drop a Nudge Seed</h4>
-        <div class="row">
-          <input id="nudgeInput" placeholder="e.g. Weave in fractions or orbital resonance if it fits..." style="flex:1" />
-          <select id="nudgeStreamSel"><option value="">Any stream</option></select>
-          <button id="addNudgeBtn" class="primary">Add</button>
-        </div>
+      <div class="drawer-tabs" role="tablist">
+        <button type="button" class="tab active" data-dpane="philosophy">Philosophy</button>
+        <button type="button" class="tab" data-dpane="voice">Voice & Models</button>
+        <button type="button" class="tab" data-dpane="atlas">Atlas & Memory</button>
+        <button type="button" class="tab" data-dpane="devices">Devices & Rhythm</button>
       </div>
-      <div class="divider"></div>
-      <div>
-        <div class="row" style="justify-content:space-between;">
-          <h4 style="margin:0;">Rhythm & Guardrails</h4>
-          <span id="todayMinBadge" class="pill mono">Today: 0 min</span>
-        </div>
-        <div class="field-grid" style="margin-top:8px;">
-          <div class="field">
-            <label for="dailyMinInput">Daily Minutes (0 = unlimited)</label>
-            <input id="dailyMinInput" type="number" min="0" max="600" placeholder="45" />
-          </div>
-          <div class="field">
-            <label for="quietHoursInput">Quiet Hours (HH:MM-HH:MM)</label>
-            <input id="quietHoursInput" placeholder="21:00-07:00" />
-          </div>
-          <div class="field" style="grid-column: 1 / -1;">
-            <label for="timezoneInput">Timezone</label>
-            <div class="row">
-              <input id="timezoneInput" placeholder="Europe/Amsterdam" style="flex:1" />
-              <button type="button" id="detectTzBtn">Detect</button>
-            </div>
-          </div>
-        </div>
-        <div class="row" style="margin-top:8px; justify-content:space-between;">
-          <label class="check-row"><input id="kidSafeInput" type="checkbox" /> Kid-safe content guardrails</label>
-          <button id="saveGuardrailsBtn" class="primary">Save Guardrails</button>
-        </div>
-      </div>
-      <div class="divider"></div>
-      <div>
-        <h4>Brain Model & Effort (A/B Test Hydrogen vs. Helium)</h4>
-        <div class="field-grid">
-          <div class="field">
-            <label for="mainModelInput">Main Companion Model</label>
-            <input id="mainModelInput" list="modelPresets" placeholder="gemini-4-hydrogen-low" />
-          </div>
-          <div class="field">
-            <label for="mainEffortSel">Main Effort</label>
-            <select id="mainEffortSel">
-              <option value="">Default</option>
-              <option value="minimal">minimal</option>
-              <option value="low">low</option>
-              <option value="medium">medium</option>
-              <option value="high">high</option>
-              <option value="xhigh">xhigh</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="builderModelInput">Builder Model</label>
-            <input id="builderModelInput" list="modelPresets" placeholder="gemini-4-neon-medium" />
-          </div>
-          <div class="field">
-            <label for="builderEffortSel">Builder Effort</label>
-            <select id="builderEffortSel">
-              <option value="">Default</option>
-              <option value="minimal">minimal</option>
-              <option value="low">low</option>
-              <option value="medium">medium</option>
-              <option value="high">high</option>
-              <option value="xhigh">xhigh</option>
-            </select>
-          </div>
-        </div>
-        <datalist id="modelPresets">
-          <option value="gemini-4-hydrogen-low"></option>
-          <option value="gemini-4-hydrogen-medium"></option>
-          <option value="gemini-helium"></option>
-          <option value="gemini-4-neon-medium"></option>
-          <option value="gemini-4-neon-low"></option>
-        </datalist>
-        <div class="row" style="margin-top:8px; justify-content:flex-end;">
-          <button id="saveModelBtn" class="primary">Save Models</button>
-        </div>
-      </div>
-      <div class="divider"></div>
-      <div>
-        <h4>Learning Philosophy Preset</h4>
-        <div class="row">
-          <select id="presetSel" style="flex:1"></select>
-          <button id="applyPresetBtn">Load Preset</button>
-        </div>
-        <textarea id="philYaml" rows="8" style="width:100%; margin-top:8px; font-family:var(--font-mono); font-size:12px;"></textarea>
-        <div class="row" style="margin-top:6px; justify-content:flex-end;">
-          <button id="savePhilBtn" class="primary">Save Philosophy</button>
-        </div>
-      </div>
-      <div>
-        <h4>Companion Voice (Gemini 3.8 TTS)</h4>
-        <div class="row">
-          <select id="voiceSel" style="flex:1"></select>
-          <button id="testVoiceBtn">Test</button>
-          <button id="saveVoiceBtn" class="primary">Save Voice</button>
-        </div>
-        <input id="voiceStyleInput" placeholder="Delivery style (e.g. Warm, curious, lively conversational pace)" style="width:100%; margin-top:6px;" />
-      </div>
-      <div>
-        <h4>How They Learn Best (learner_profile.md)</h4>
-        <textarea id="profileMd" rows="6" style="width:100%; font-family:var(--font-mono); font-size:12px;"></textarea>
-        <div class="row" style="margin-top:6px; justify-content:flex-end;">
-          <button id="saveProfileBtn" class="primary">Save Profile</button>
-        </div>
-      </div>
-      <div class="divider"></div>
-      <div>
-        <h4>Device Setup (Omarchy / Tablet)</h4>
-        <div class="hint" style="margin-bottom:6px;">Open the setup link once on the learner's device — it saves the token automatically and strips it from the URL.</div>
-        <div class="code-box">
-          <code id="learnerLinkCode"></code>
-          <button type="button" id="copyLearnerLinkBtn">Copy link</button>
-        </div>
-        <div class="code-box" style="margin-top:6px;">
-          <code id="omarchyCmdCode"></code>
-          <button type="button" id="copyOmarchyCmdBtn">Copy</button>
-        </div>
-      </div>
-      <div>
-        <h4>Manage Learning Streams</h4>
-        <div id="manageStreamsList" class="stream-manage-list"></div>
-      </div>
-      <div>
-        <h4>Active Nudge Seeds</h4>
-        <pre id="nudgePre"></pre>
-      </div>
-      <div>
-        <h4>Learner Memory (MEMORY.md)</h4>
-        <pre id="memoryPre"></pre>
-      </div>
-      <div>
-        <div class="row" style="justify-content:space-between; margin-top:8px;">
-          <h4 style="margin:0;">Recent Guide Digests</h4>
-          <button id="reflectBtn" style="font-size:12px; padding:4px 10px;">Run Reflection Now</button>
-        </div>
-        <pre id="digestPre" style="margin-top:6px;"></pre>
-      </div>
-    </div>
-  </div>
 
-  <div id="onboardOverlay" class="overlay" style="display:none">
-    <div class="card wizard">
-      <div class="row" style="justify-content:space-between;">
+      <div id="dpane-philosophy" class="drawer-pane active">
         <div>
-          <strong style="font-size:17px;">Welcome to Kūkai Studio</strong>
-          <div id="obSubtitle" class="hint">Step 1 of 3 — Who is learning & healthy rhythm</div>
-        </div>
-        <button type="button" id="obCloseBtn" style="display:none">Close</button>
-      </div>
-      <div class="wizard-steps">
-        <div id="obDot1" class="wizard-step-dot active"></div>
-        <div id="obDot2" class="wizard-step-dot"></div>
-        <div id="obDot3" class="wizard-step-dot"></div>
-      </div>
-
-      <div id="obStep1" style="display:flex; flex-direction:column; gap:10px;">
-        <div class="field-grid">
-          <div class="field">
-            <label for="obCompanion">Companion Name</label>
-            <input id="obCompanion" value="Kūkai" placeholder="Kūkai" />
+          <h4 style="margin-top:0;">Drop a Nudge Seed</h4>
+          <div class="row">
+            <input id="nudgeInput" placeholder="e.g. Weave in orbital resonance or jazz voicings if it fits..." style="flex:1" />
+            <select id="nudgeStreamSel"><option value="">Any stream</option></select>
+            <button id="addNudgeBtn" class="primary">Add</button>
           </div>
-          <div class="field">
-            <label for="obLearnerName">Learner Name</label>
-            <input id="obLearnerName" placeholder="e.g. Sam" />
-          </div>
-          <div class="field">
-            <label for="obAge">Age (optional)</label>
-            <input id="obAge" type="number" min="4" max="120" placeholder="10" />
-          </div>
-          <div class="field">
-            <label for="obLangs">Languages (comma-separated)</label>
-            <input id="obLangs" value="English" placeholder="English, Dutch" />
-          </div>
-          <div class="field">
-            <label for="obGuideName">Guide Name</label>
-            <input id="obGuideName" placeholder="Your name" />
-          </div>
-          <div class="field">
-            <label for="obGuideRole">Guide Role</label>
-            <select id="obGuideRole">
-              <option value="guardian">Guardian (Parent / Family)</option>
-              <option value="self">Self (Independent learner)</option>
-              <option value="mentor">Mentor (Teacher / Coach)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="obDailyMin">Daily Minutes (0 = unlimited)</label>
-            <input id="obDailyMin" type="number" min="0" max="600" value="45" />
-          </div>
-          <div class="field">
-            <label for="obQuietHours">Quiet Hours (HH:MM-HH:MM)</label>
-            <input id="obQuietHours" value="21:00-07:00" placeholder="21:00-07:00" />
-          </div>
-          <div class="field" style="grid-column: 1 / -1;">
-            <label for="obTimezone">Timezone</label>
-            <div class="row">
-              <input id="obTimezone" style="flex:1" placeholder="Europe/Amsterdam" />
-              <button type="button" id="obDetectTzBtn">Detect</button>
-            </div>
-          </div>
-        </div>
-        <label class="check-row"><input id="obKidSafe" type="checkbox" checked /> Enable kid-safe guardrails</label>
-      </div>
-
-      <div id="obStep2" style="display:none; flex-direction:column; gap:12px;">
-        <div>
-          <div class="hint" style="margin-bottom:8px;">Pick a starting learning philosophy (you can tweak every dial and rule anytime in Guide Studio):</div>
-          <div id="obPresetCards" class="preset-cards"></div>
+          <pre id="nudgePre" style="margin-top:8px;"></pre>
         </div>
         <div class="divider"></div>
-        <div class="field">
-          <label for="obVoiceSel">Companion Voice (Gemini 3.8 TTS)</label>
-          <div class="row">
-            <select id="obVoiceSel" style="flex:1"></select>
-            <button type="button" id="obTestVoiceBtn">Test Voice</button>
-          </div>
-        </div>
-        <div class="field">
-          <label for="obVoiceStyle">Voice Delivery Style</label>
-          <input id="obVoiceStyle" value="Warm, curious, lively conversational pace" />
-        </div>
-      </div>
-
-      <div id="obStep3" style="display:none; flex-direction:column; gap:12px;">
         <div>
-          <div class="hint" style="margin-bottom:8px;">Pick 2–3 starter Learning Streams so Day 1 opens to an inviting Atlas instead of a blank page:</div>
-          <div id="obStarterGrid" class="starter-grid"></div>
-          <div class="row" style="margin-top:8px;">
-            <input id="obCustomStreamInput" placeholder="Add a custom stream (e.g. Dinosaurs, Chess, Robotics)" style="flex:1" />
-            <button type="button" id="obAddCustomStreamBtn">Add</button>
+          <h4>Learning Philosophy</h4>
+          <div class="row">
+            <select id="presetSel" style="flex:1"></select>
+            <button id="applyPresetBtn">Load Preset</button>
           </div>
-          <div id="obCustomStreamsList" class="stream-manage-list"></div>
-        </div>
-        <div class="field">
-          <label for="obProfile">How they learn best (learner_profile.md)</label>
-          <textarea id="obProfile" rows="4"></textarea>
-        </div>
-        <div class="field">
-          <label for="obNudge">Optional first Nudge Seed (something to weave in naturally)</label>
-          <input id="obNudge" placeholder="e.g. Loves building rockets; weave in gravity and fractions naturally when it fits." />
-        </div>
-      </div>
-
-      <div id="obDone" style="display:none; flex-direction:column; gap:12px;">
-        <div style="font-size:14px; line-height:1.5;">
-          All set! Your Atlas, philosophy, and voice are ready. Open the setup link once on the learner's laptop or tablet — it logs them in automatically and cleans the URL.
-        </div>
-        <div class="field">
-          <label>Learner Setup Link</label>
-          <div class="code-box">
-            <code id="obDoneLinkCode"></code>
-            <button type="button" id="obDoneCopyLinkBtn" class="primary">Copy link</button>
+          <textarea id="philYaml" rows="7" style="width:100%; margin-top:8px; font-family:var(--font-mono); font-size:12px;"></textarea>
+          <div class="row" style="margin-top:6px; justify-content:space-between;">
+            <span class="hint">Tip: You can also just ask Kūkai in chat to adjust how it teaches.</span>
+            <button id="savePhilBtn" class="primary">Save Philosophy</button>
           </div>
         </div>
-        <div class="field">
-          <label>Omarchy Webapp Install Command</label>
-          <div class="code-box">
-            <code id="obDoneOmarchyCode"></code>
-            <button type="button" id="obDoneCopyOmarchyBtn">Copy</button>
+        <div class="divider"></div>
+        <div>
+          <h4>How They Learn Best (learner_profile.md)</h4>
+          <textarea id="profileMd" rows="5" style="width:100%; font-family:var(--font-mono); font-size:12px;"></textarea>
+          <div class="row" style="margin-top:6px; justify-content:flex-end;">
+            <button id="saveProfileBtn" class="primary">Save Profile</button>
           </div>
         </div>
       </div>
 
-      <div id="obError" class="hint" style="color:var(--coral); display:none;"></div>
-
-      <div class="row" style="justify-content:space-between;">
-        <button type="button" id="obBackBtn" style="visibility:hidden;">← Back</button>
-        <div class="row">
-          <button type="button" id="obNextBtn" class="primary">Next →</button>
-          <button type="button" id="obFinishBtn" class="primary" style="display:none;">Finish Setup</button>
-          <button type="button" id="obOpenStudioBtn" class="primary" style="display:none;">Open Studio</button>
+      <div id="dpane-voice" class="drawer-pane">
+        <div>
+          <h4 style="margin-top:0;">Companion Voice (Gemini TTS)</h4>
+          <div class="row">
+            <select id="voiceSel" style="flex:1"></select>
+            <button id="testVoiceBtn">Test</button>
+            <button id="saveVoiceBtn" class="primary">Save Voice</button>
+          </div>
+          <input id="voiceStyleInput" placeholder="Delivery style (optional, e.g. Warm, curious, lively conversational pace)" style="width:100%; margin-top:8px;" />
+          <div class="hint" style="margin-top:6px;">
+            Want to compare voices quickly? Browse pre-rendered samples at <a href="https://kukai.school/voices" target="_blank" rel="noopener">kukai.school/voices ↗</a> — or just tell Kūkai which voice to switch to.
+          </div>
         </div>
+        <div class="divider"></div>
+        <div>
+          <h4>Brain Models & Effort</h4>
+          <div class="field-grid">
+            <div class="field">
+              <label for="mainModelInput">Main Companion Model</label>
+              <input id="mainModelInput" list="modelPresets" placeholder="gemini-4-hydrogen-low" />
+            </div>
+            <div class="field">
+              <label for="mainEffortSel">Main Effort</label>
+              <select id="mainEffortSel">
+                <option value="">Default</option>
+                <option value="minimal">minimal</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="builderModelInput">Builder Model</label>
+              <input id="builderModelInput" list="modelPresets" placeholder="gemini-4-neon-medium" />
+            </div>
+            <div class="field">
+              <label for="builderEffortSel">Builder Effort</label>
+              <select id="builderEffortSel">
+                <option value="">Default</option>
+                <option value="minimal">minimal</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+              </select>
+            </div>
+          </div>
+          <datalist id="modelPresets">
+            <option value="gemini-4-hydrogen-low"></option>
+            <option value="gemini-4-hydrogen-medium"></option>
+            <option value="gemini-helium"></option>
+            <option value="gemini-4-neon-medium"></option>
+            <option value="gemini-4-neon-low"></option>
+          </datalist>
+          <div class="row" style="margin-top:10px; justify-content:flex-end;">
+            <button id="saveModelBtn" class="primary">Save Models</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="dpane-atlas" class="drawer-pane">
+        <div>
+          <h4 style="margin-top:0;">Manage Learning Streams</h4>
+          <div id="manageStreamsList" class="stream-manage-list"></div>
+        </div>
+        <div class="divider"></div>
+        <div>
+          <h4>Learner Memory (MEMORY.md)</h4>
+          <pre id="memoryPre"></pre>
+        </div>
+        <div>
+          <div class="row" style="justify-content:space-between; margin-top:4px;">
+            <h4 style="margin:0;">Recent Digests</h4>
+            <button id="reflectBtn" style="font-size:12px; padding:4px 10px;">Run Reflection Now</button>
+          </div>
+          <pre id="digestPre" style="margin-top:6px;"></pre>
+        </div>
+      </div>
+
+      <div id="dpane-devices" class="drawer-pane">
+        <div>
+          <h4 id="deviceSetupHeading" style="margin-top:0;">Device Setup</h4>
+          <div id="deviceSetupHint" class="hint" style="margin-bottom:8px;">Open this link once on another device (phone, tablet, or laptop) — it saves your token automatically and strips it from the URL.</div>
+          <div class="code-box">
+            <code id="learnerLinkCode"></code>
+            <button type="button" id="copyLearnerLinkBtn" class="primary">Copy link</button>
+          </div>
+          <div class="code-box" style="margin-top:8px;">
+            <code id="omarchyCmdCode"></code>
+            <button type="button" id="copyOmarchyCmdBtn">Copy</button>
+          </div>
+        </div>
+        <details id="rhythmDetails" class="opt-section">
+          <summary>
+            <span>Optional Rhythm & Guardrails</span>
+            <span id="todayMinBadge" class="pill mono">Today: 0 min</span>
+          </summary>
+          <div class="opt-body">
+            <div class="hint">Off by default. Useful when setting up Kūkai for a child or if you want gentle daily rhythm limits.</div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="dailyMinInput">Daily Minutes (0 = unlimited)</label>
+                <input id="dailyMinInput" type="number" min="0" max="600" placeholder="0" />
+              </div>
+              <div class="field">
+                <label for="quietHoursInput">Quiet Hours (HH:MM-HH:MM)</label>
+                <input id="quietHoursInput" placeholder="Off (e.g. 21:00-07:00)" />
+              </div>
+              <div class="field" style="grid-column: 1 / -1;">
+                <label for="timezoneInput">Timezone</label>
+                <div class="row">
+                  <input id="timezoneInput" placeholder="Europe/Amsterdam" style="flex:1" />
+                  <button type="button" id="detectTzBtn">Detect</button>
+                </div>
+              </div>
+            </div>
+            <div class="row" style="justify-content:space-between;">
+              <label class="check-row"><input id="kidSafeInput" type="checkbox" /> Kid-safe content guardrails</label>
+              <button id="saveGuardrailsBtn" class="primary">Save Guardrails</button>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
   </div>
@@ -890,8 +773,10 @@
     let currentGraph = { streams: [], nodes: [], edges: [] };
     let currentProjects = [];
     let currentRole = "learner";
+    let isSolo = false;
     let es = null;
     let streamingEl = null;
+    let streamingRaw = "";
     let currentShareUrl = "";
     let voiceEnabled = localStorage.getItem("kukai_voice") !== "off";
     let mediaRecorder = null;
@@ -901,79 +786,10 @@
     let currentAudio = null;
     let speechQueue = [];
     let speakingNow = false;
-    let cachedLearnerToken = "";
+    let cachedSetupToken = "";
     let lastStatusText = "Ready";
 
     const $ = (id) => document.getElementById(id);
-
-    const STARTER_STREAMS = [
-      {
-        id: "space-and-rockets",
-        title: "Space & Rockets",
-        emoji: "🚀",
-        plan: "Start with a playable gravity toy — tweak thrust and orbit speed before touching equations.",
-        sprouts: [
-          "What if planets had real gravity that bends your ship?",
-          "How do real rockets steer with no air to push against?",
-          "Why does the Moon never fall into Earth?",
-        ],
-      },
-      {
-        id: "game-design",
-        title: "Game Design & Coding",
-        emoji: "🎮",
-        plan: "Co-build tiny playable arcade toys turn by turn — learner chooses rules, twists, and feel.",
-        sprouts: [
-          "Build a tiny dodger game with a twist you invent",
-          "What makes jumping in a platformer feel snappy?",
-          "Design a boss wave with a sneaky pattern",
-        ],
-      },
-      {
-        id: "music-and-rhythm",
-        title: "Music & Rhythm",
-        emoji: "🎵",
-        plan: "Play with interactive beat grids and chord loopers first — discover ratios and tension by ear.",
-        sprouts: [
-          "Open a 4-chord looper and swap one note to feel tension",
-          "Why do octaves sound like the same note?",
-          "Make a polyrhythm drum toy (3 beats against 4)",
-        ],
-      },
-      {
-        id: "nature-and-science",
-        title: "Nature & Science",
-        emoji: "🌿",
-        plan: "Explore living systems and real-world experiments — bridge screen models to backyard observations.",
-        sprouts: [
-          "How do ants find the shortest path without a map?",
-          "Build a mini ecosystem simulator (foxes & rabbits)",
-          "Try dropping a heavy ball and crumpled paper at home",
-        ],
-      },
-      {
-        id: "drawing-and-stories",
-        title: "Drawing & Stories",
-        emoji: "🎨",
-        plan: "Imagination first: dream up characters, worlds, and branching tales before generating visuals.",
-        sprouts: [
-          "Co-write a branching mystery where you choose the clues",
-          "Invent a creature built to survive on an ocean planet",
-          "Make a flipbook-style animation toy",
-        ],
-      },
-      {
-        id: "math-puzzles",
-        title: "Math Puzzles",
-        emoji: "🧩",
-        plan: "Visual, pokeable puzzles and extreme edge cases — zero rote worksheets or timed drills.",
-        sprouts: [
-          "Can you slice a pizza to beat every friend's share?",
-          "Explore infinity using the Hilbert Hotel paradox",
-          "Invent a 2-question puzzle to stump your parents",
-        ],
-      },
-    ];
 
     function setFocusMode(on) {
       const enabled = Boolean(on) && activeTab === "canvas";
@@ -1231,6 +1047,14 @@
       if (fs) fs.textContent = text;
     }
 
+    function renderInlineMarkdown(text) {
+      let html = escapeHtml(text || "");
+      html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+      html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+      html = html.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+      return html;
+    }
+
     function addMsg(role, sender, text) {
       const el = document.createElement("div");
       el.className = "msg " + role;
@@ -1239,7 +1063,7 @@
       meta.textContent = sender;
       const body = document.createElement("div");
       body.className = "body";
-      body.textContent = text;
+      body.innerHTML = renderInlineMarkdown(text);
       el.append(meta, body);
       $("messages").append(el);
       $("messages").scrollTop = $("messages").scrollHeight;
@@ -1537,9 +1361,28 @@
       }
     }
 
+    function setDrawerPane(paneId) {
+      document.querySelectorAll(".drawer-tabs .tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.dpane === paneId);
+      });
+      document.querySelectorAll(".drawer-pane").forEach((p) => {
+        p.classList.toggle("active", p.id === `dpane-${paneId}`);
+      });
+    }
+    document.querySelectorAll(".drawer-tabs .tab").forEach((b) => {
+      b.onclick = () => setDrawerPane(b.dataset.dpane);
+    });
+
     async function openGuideDrawer() {
       const data = await api("/api/guide/state");
-      cachedLearnerToken = data.learner_token || "";
+      cachedSetupToken = data.setup_token || "";
+      isSolo = Boolean(data.solo);
+      $("drawerTitle").textContent = isSolo ? "Studio Settings" : "Guide Studio";
+      $("deviceSetupHeading").textContent = isSolo ? "Open on Your Other Devices" : "Learner Device Setup";
+      $("deviceSetupHint").textContent = isSolo
+        ? "Open this link once on your phone, tablet, or another laptop — it saves your token automatically and strips it from the URL."
+        : "Open this link once on the learner's laptop or tablet — it saves their token automatically and strips it from the URL.";
+
       const psel = $("presetSel");
       psel.innerHTML = "";
       for (const p of data.presets || []) {
@@ -1572,7 +1415,8 @@
       $("dailyMinInput").value = g.daily_minutes ?? 0;
       $("quietHoursInput").value = g.quiet_hours || "";
       $("timezoneInput").value = g.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      $("kidSafeInput").checked = g.kid_safe !== false;
+      $("kidSafeInput").checked = Boolean(g.kid_safe);
+      $("rhythmDetails").open = Boolean(g.daily_minutes || g.quiet_hours || g.kid_safe);
 
       const m = data.models || {};
       $("mainModelInput").value = m.model || "gemini-4-hydrogen-low";
@@ -1580,7 +1424,7 @@
       $("builderModelInput").value = m.builder_model || "gemini-4-neon-medium";
       $("builderEffortSel").value = m.builder_effort || "";
 
-      const links = buildSetupLinks(cachedLearnerToken);
+      const links = buildSetupLinks(cachedSetupToken);
       $("learnerLinkCode").textContent = links.link;
       $("omarchyCmdCode").textContent = links.cmd;
 
@@ -1592,127 +1436,6 @@
       $("digestPre").textContent = data.digests || "(No digests yet — runs automatically after sessions or click Run Reflection Now.)";
       renderManageStreams();
       $("guideOverlay").style.display = "flex";
-    }
-
-    // ---------- 3-Step Guide Onboarding Wizard ----------
-    let obStep = 1;
-    let obSelectedPreset = "constructionist";
-    const obSelectedStarters = new Set(["space-and-rockets", "game-design", "music-and-rhythm"]);
-    const obCustomStreams = [];
-
-    function renderObStep() {
-      const subtitles = {
-        1: "Step 1 of 3 — Who is learning & healthy rhythm",
-        2: "Step 2 of 3 — Learning philosophy & voice",
-        3: "Step 3 of 3 — Seed Day-1 Curiosity Atlas",
-        4: "Ready! Hand it to the learner",
-      };
-      $("obSubtitle").textContent = subtitles[obStep] || "";
-      $("obStep1").style.display = obStep === 1 ? "flex" : "none";
-      $("obStep2").style.display = obStep === 2 ? "flex" : "none";
-      $("obStep3").style.display = obStep === 3 ? "flex" : "none";
-      $("obDone").style.display = obStep === 4 ? "flex" : "none";
-      $("obDot1").classList.toggle("active", obStep >= 1);
-      $("obDot2").classList.toggle("active", obStep >= 2);
-      $("obDot3").classList.toggle("active", obStep >= 3);
-      $("obBackBtn").style.visibility = obStep === 2 || obStep === 3 ? "visible" : "hidden";
-      $("obNextBtn").style.display = obStep === 1 || obStep === 2 ? "" : "none";
-      $("obFinishBtn").style.display = obStep === 3 ? "" : "none";
-      $("obOpenStudioBtn").style.display = obStep === 4 ? "" : "none";
-      $("obError").style.display = "none";
-    }
-
-    function renderObStarterGrid() {
-      const grid = $("obStarterGrid");
-      grid.innerHTML = "";
-      for (const s of STARTER_STREAMS) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "starter-chip" + (obSelectedStarters.has(s.id) ? " selected" : "");
-        btn.innerHTML = `<span class="stitle">${escapeHtml(s.emoji)} ${escapeHtml(s.title)}</span><span class="smeta">${escapeHtml(s.sprouts[0])}</span>`;
-        btn.onclick = () => {
-          if (obSelectedStarters.has(s.id)) obSelectedStarters.delete(s.id);
-          else obSelectedStarters.add(s.id);
-          renderObStarterGrid();
-        };
-        grid.append(btn);
-      }
-      const clist = $("obCustomStreamsList");
-      clist.innerHTML = "";
-      obCustomStreams.forEach((title, idx) => {
-        const chip = document.createElement("span");
-        chip.className = "stream-chip";
-        const span = document.createElement("span");
-        span.textContent = `✨ ${title}`;
-        const rm = document.createElement("button");
-        rm.type = "button";
-        rm.textContent = "×";
-        rm.onclick = () => {
-          obCustomStreams.splice(idx, 1);
-          renderObStarterGrid();
-        };
-        chip.append(span, rm);
-        clist.append(chip);
-      });
-    }
-
-    async function openOnboardingWizard(allowClose = true) {
-      obCustomStreams.length = 0;
-      $("obCustomStreamInput").value = "";
-      const data = await api("/api/guide/state");
-      cachedLearnerToken = data.learner_token || "";
-      const cfg = data.config || {};
-      const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-
-      $("obCloseBtn").style.display = allowClose ? "" : "none";
-      $("obCompanion").value = cfg.companion?.name || "Kūkai";
-      $("obLearnerName").value = cfg.learner?.name && cfg.learner.name !== "Explorer" ? cfg.learner.name : "";
-      $("obAge").value = cfg.learner?.age || "";
-      $("obLangs").value = (cfg.learner?.languages || ["English"]).join(", ");
-      const primaryG = (cfg.guides || [])[0] || {};
-      $("obGuideName").value = primaryG.name && primaryG.name !== "Guide" ? primaryG.name : "";
-      $("obGuideRole").value = primaryG.role || "guardian";
-      $("obDailyMin").value = cfg.guardrails?.daily_minutes ?? 45;
-      $("obQuietHours").value = cfg.guardrails?.quiet_hours || "21:00-07:00";
-      $("obTimezone").value = cfg.guardrails?.timezone && cfg.guardrails.timezone !== "UTC" ? cfg.guardrails.timezone : browserTz;
-      $("obKidSafe").checked = cfg.guardrails?.kid_safe !== false;
-
-      obSelectedPreset = data.philosophy?.preset || "constructionist";
-      const pc = $("obPresetCards");
-      pc.innerHTML = "";
-      for (const p of data.presets || []) {
-        const card = document.createElement("button");
-        card.type = "button";
-        card.className = "preset-card" + (p.id === obSelectedPreset ? " selected" : "");
-        card.innerHTML = `<span class="pname">${escapeHtml(p.name)}</span><span class="pdesc">${escapeHtml(p.description)}</span>`;
-        card.onclick = () => {
-          obSelectedPreset = p.id;
-          pc.querySelectorAll(".preset-card").forEach((el) => el.classList.remove("selected"));
-          card.classList.add("selected");
-        };
-        pc.append(card);
-      }
-
-      const vsel = $("obVoiceSel");
-      vsel.innerHTML = "";
-      for (const v of data.voice?.available || []) {
-        const opt = document.createElement("option");
-        opt.value = v;
-        opt.textContent = v;
-        if (v === data.voice?.current) opt.selected = true;
-        vsel.append(opt);
-      }
-      $("obVoiceStyle").value = data.voice?.style || "Warm, curious, lively conversational pace";
-      $("obProfile").value =
-        data.learner_profile ||
-        "- **Best entry points:** Interactive tinkering, visual intuition, and building real things.\n- **Metaphor anchors:** (Add passions & hobbies this learner loves.)";
-      $("obNudge").value = "";
-
-      renderObStarterGrid();
-      obStep = 1;
-      renderObStep();
-      $("guideOverlay").style.display = "none";
-      $("onboardOverlay").style.display = "flex";
     }
 
     async function connect() {
@@ -1744,7 +1467,9 @@
         }
         const isGuide = state.role === "guide";
         currentRole = state.role;
-        $("senderSel").style.display = isGuide && $("senderSel").options.length > 1 ? "" : "none";
+        isSolo = Boolean(state.solo);
+        $("senderSel").style.display = isGuide && !isSolo && $("senderSel").options.length > 1 ? "" : "none";
+        $("guideBtn").textContent = isSolo ? "Settings" : "Guide";
         $("guideBtn").style.display = isGuide ? "" : "none";
 
         $("messages").innerHTML = "";
@@ -1761,9 +1486,6 @@
           renderStage();
         }
         $("tokensPill").textContent = `${Math.round((state.session?.context_tokens || 0) / 1000)}k / ${Math.round((state.session?.max_context || 120000) / 1000)}k tok`;
-        if (isGuide && state.onboarded === false) {
-          void openOnboardingWizard(true);
-        }
       } catch {
         return;
       }
@@ -1778,6 +1500,7 @@
           setStatus("Thinking...", "busy");
           $("stopBtn").style.display = "";
           addMsg("user", ev.sender, ev.message);
+          streamingRaw = "";
           streamingEl = addMsg("bot", companionName, "");
         } else if (ev.type === "status") {
           setStatus(ev.text || "Working...", "busy");
@@ -1792,8 +1515,12 @@
             setStatus(`Working (${ev.step_type})...`, "busy");
           }
         } else if (ev.type === "delta") {
-          if (!streamingEl) streamingEl = addMsg("bot", companionName, "");
-          streamingEl.textContent += ev.text;
+          if (!streamingEl) {
+            streamingRaw = "";
+            streamingEl = addMsg("bot", companionName, "");
+          }
+          streamingRaw += ev.text;
+          streamingEl.innerHTML = renderInlineMarkdown(streamingRaw);
           $("messages").scrollTop = $("messages").scrollHeight;
         } else if (ev.type === "canvas") {
           currentCanvas = ev.canvas;
@@ -1804,9 +1531,10 @@
           currentGraph = ev.graph;
           if (activeTab === "atlas") renderStage();
         } else if (ev.type === "reply") {
-          if (streamingEl) streamingEl.textContent = ev.text;
+          if (streamingEl) streamingEl.innerHTML = renderInlineMarkdown(ev.text);
           else if (ev.text) addMsg("bot", companionName, ev.text);
           streamingEl = null;
+          streamingRaw = "";
           setStatus("Ready", "live");
           $("stopBtn").style.display = "none";
           if (ev.projects) currentProjects = ev.projects;
@@ -1817,13 +1545,15 @@
           }
           if (ev.text) void speakText(ev.text);
         } else if (ev.type === "stopped") {
-          if (streamingEl && !streamingEl.textContent) streamingEl.textContent = "(Stopped)";
+          if (streamingEl && !streamingRaw) streamingEl.textContent = "(Stopped)";
           streamingEl = null;
+          streamingRaw = "";
           setStatus("Ready", "live");
           $("stopBtn").style.display = "none";
         } else if (ev.type === "error") {
           addMsg("bot", "Error", ev.error || "Something went wrong");
           streamingEl = null;
+          streamingRaw = "";
           setStatus("Ready", "live");
           $("stopBtn").style.display = "none";
         }
@@ -1842,7 +1572,9 @@
     };
     $("guideBtn").onclick = () => void openGuideDrawer();
     $("closeGuideBtn").onclick = () => ($("guideOverlay").style.display = "none");
-    $("reopenOnboardBtn").onclick = () => void openOnboardingWizard(true);
+    $("guideOverlay").onclick = (e) => {
+      if (e.target === $("guideOverlay")) $("guideOverlay").style.display = "none";
+    };
     $("detectTzBtn").onclick = () => {
       $("timezoneInput").value = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     };
@@ -1883,142 +1615,12 @@
       }
     };
     $("copyLearnerLinkBtn").onclick = () => {
-      const links = buildSetupLinks(cachedLearnerToken);
+      const links = buildSetupLinks(cachedSetupToken);
       void copyWithFlash($("copyLearnerLinkBtn"), links.link, "Copy link");
     };
     $("copyOmarchyCmdBtn").onclick = () => {
-      const links = buildSetupLinks(cachedLearnerToken);
+      const links = buildSetupLinks(cachedSetupToken);
       void copyWithFlash($("copyOmarchyCmdBtn"), links.cmd, "Copy");
-    };
-
-    // Onboarding wizard handlers
-    $("obCloseBtn").onclick = () => ($("onboardOverlay").style.display = "none");
-    $("obDetectTzBtn").onclick = () => {
-      $("obTimezone").value = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    };
-    $("obBackBtn").onclick = () => {
-      if (obStep > 1 && obStep <= 3) {
-        obStep -= 1;
-        renderObStep();
-      }
-    };
-    $("obNextBtn").onclick = () => {
-      if (obStep === 1 && !$("obLearnerName").value.trim()) {
-        $("obError").textContent = "Please enter the learner's name to continue.";
-        $("obError").style.display = "";
-        return;
-      }
-      if (obStep < 3) {
-        obStep += 1;
-        renderObStep();
-      }
-    };
-    $("obAddCustomStreamBtn").onclick = () => {
-      const v = $("obCustomStreamInput").value.trim();
-      if (!v) return;
-      obCustomStreams.push(v);
-      $("obCustomStreamInput").value = "";
-      renderObStarterGrid();
-    };
-    $("obCustomStreamInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        $("obAddCustomStreamBtn").click();
-      }
-    });
-    $("obTestVoiceBtn").onclick = async () => {
-      $("obTestVoiceBtn").textContent = "Playing...";
-      try {
-        const name = $("obCompanion").value.trim() || "Kūkai";
-        const res = await fetch("/api/speak", {
-          method: "POST",
-          headers: { "content-type": "application/json", authorization: "Bearer " + token },
-          body: JSON.stringify({
-            text: `Hi! I'm ${name}, ready to build and explore with you.`,
-            voice: $("obVoiceSel").value,
-            voice_style: $("obVoiceStyle").value,
-          }),
-        });
-        if (res.ok) {
-          const url = URL.createObjectURL(await res.blob());
-          const audio = new Audio(url);
-          audio.onended = () => URL.revokeObjectURL(url);
-          await audio.play();
-        }
-      } finally {
-        $("obTestVoiceBtn").textContent = "Test Voice";
-      }
-    };
-    $("obFinishBtn").onclick = async () => {
-      $("obFinishBtn").textContent = "Setting up...";
-      $("obFinishBtn").disabled = true;
-      $("obError").style.display = "none";
-      const starter_streams = [
-        ...STARTER_STREAMS.filter((s) => obSelectedStarters.has(s.id)).map((s) => ({
-          id: s.id,
-          title: s.title,
-          emoji: s.emoji,
-          plan: s.plan,
-          sprouts: s.sprouts,
-        })),
-        ...obCustomStreams.map((title) => ({
-          title,
-          emoji: "✨",
-          sprouts: [`Start exploring ${title} with a hands-on toy or question`],
-        })),
-      ];
-      try {
-        const res = await api("/api/guide/onboard", {
-          method: "POST",
-          body: JSON.stringify({
-            companion_name: $("obCompanion").value.trim() || "Kūkai",
-            learner_name: $("obLearnerName").value.trim() || "Explorer",
-            learner_age: $("obAge").value ? Number($("obAge").value) : undefined,
-            languages: $("obLangs").value,
-            guide_name: $("obGuideName").value.trim() || "Guide",
-            guide_role: $("obGuideRole").value,
-            daily_minutes: Number($("obDailyMin").value || 0),
-            quiet_hours: $("obQuietHours").value.trim(),
-            timezone: $("obTimezone").value.trim() || "UTC",
-            kid_safe: $("obKidSafe").checked,
-            preset: obSelectedPreset,
-            voice: $("obVoiceSel").value,
-            voice_style: $("obVoiceStyle").value.trim(),
-            learner_profile: $("obProfile").value.trim(),
-            starter_streams,
-            nudge_seed: $("obNudge").value.trim(),
-          }),
-        });
-        if (!res.ok) {
-          $("obError").textContent = res.error || "Setup failed.";
-          $("obError").style.display = "";
-          return;
-        }
-        companionName = res.config?.companion?.name || companionName;
-        const links = buildSetupLinks(cachedLearnerToken);
-        $("obDoneLinkCode").textContent = links.link;
-        $("obDoneOmarchyCode").textContent = links.cmd;
-        obStep = 4;
-        renderObStep();
-      } catch (err) {
-        $("obError").textContent = String(err.message || err);
-        $("obError").style.display = "";
-      } finally {
-        $("obFinishBtn").textContent = "Finish Setup";
-        $("obFinishBtn").disabled = false;
-      }
-    };
-    $("obDoneCopyLinkBtn").onclick = () => {
-      const links = buildSetupLinks(cachedLearnerToken);
-      void copyWithFlash($("obDoneCopyLinkBtn"), links.link, "Copy link");
-    };
-    $("obDoneCopyOmarchyBtn").onclick = () => {
-      const links = buildSetupLinks(cachedLearnerToken);
-      void copyWithFlash($("obDoneCopyOmarchyBtn"), links.cmd, "Copy");
-    };
-    $("obOpenStudioBtn").onclick = () => {
-      $("onboardOverlay").style.display = "none";
-      void connect();
     };
     $("addNudgeBtn").onclick = async () => {
       const seed = $("nudgeInput").value.trim();
@@ -2113,14 +1715,22 @@
       if (e.code !== "Space" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.tagName === "BUTTON" || t.isContentEditable)) return;
-      if ($("authOverlay").style.display === "flex" || $("guideOverlay").style.display === "flex" || $("onboardOverlay").style.display === "flex") return;
+      if ($("authOverlay").style.display === "flex" || $("guideOverlay").style.display === "flex") return;
       e.preventDefault();
       void toggleMic();
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && document.body.classList.contains("canvas-focus")) {
+      if (e.key !== "Escape") return;
+      if ($("guideOverlay").style.display === "flex") {
+        $("guideOverlay").style.display = "none";
+      } else if (document.body.classList.contains("canvas-focus")) {
         setFocusMode(false);
       }
+    });
+    $("msgInput").addEventListener("input", () => {
+      const el = $("msgInput");
+      el.style.height = "auto";
+      el.style.height = Math.min(el.scrollHeight, 140) + "px";
     });
     $("resetBtn").onclick = async () => {
       await api("/api/session/reset", { method: "POST" });
@@ -2138,6 +1748,7 @@
       const message = $("msgInput").value.trim();
       if (!message) return;
       $("msgInput").value = "";
+      $("msgInput").style.height = "auto";
       await sendChat(message);
     };
     $("msgInput").addEventListener("keydown", (e) => {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isInQuietHours, isValidQuietHours, isValidTimezone, loadConfig, startOfLocalDayIso } from "./config.ts";
+import { isInQuietHours, isSoloInstance, isValidQuietHours, isValidTimezone, loadConfig, startOfLocalDayIso } from "./config.ts";
 import { KukaiDB } from "./db.ts";
 import { GraphStore } from "./graph.ts";
 import {
@@ -14,6 +14,7 @@ import {
 	readPhilosophy,
 	writeLearnerProfile,
 } from "./philosophy.ts";
+import { stripMarkdownForSpeech } from "./prompt.ts";
 import { normalizeEffort } from "./runner.ts";
 
 const REPO = resolve(import.meta.dir, "..");
@@ -80,10 +81,13 @@ describe("config & timezone-aware guardrails", () => {
 		expect(startOfLocalDayIso("Europe/Amsterdam", now)).toBe("2026-06-15T22:00:00.000Z");
 	});
 
-	test("loadConfig tracks onboarded flag and prefers config.json model/effort over env", () => {
+	test("loadConfig defaults guardrails off for adults, detects solo mode, and prefers config.json model/effort", () => {
 		const dir = makeTempDir();
 		const missingCfg = loadConfig(dir);
-		expect(missingCfg.onboarded).toBe(false);
+		expect(isSoloInstance(missingCfg)).toBe(true);
+		expect(missingCfg.guardrails.daily_minutes).toBeUndefined();
+		expect(missingCfg.guardrails.quiet_hours).toBeUndefined();
+		expect(missingCfg.guardrails.kid_safe).toBe(false);
 
 		const prevModel = process.env.KUKAI_MODEL;
 		const prevEffort = process.env.KUKAI_EFFORT;
@@ -95,23 +99,29 @@ describe("config & timezone-aware guardrails", () => {
 				JSON.stringify({
 					companion: { name: "Kūkai", model: "gemini-helium", effort: "medium" },
 					learner: { id: "sam", name: "Sam", age: 10, languages: ["English"] },
+					guides: [{ id: "alex", name: "Alex", role: "guardian" }],
 					guardrails: { timezone: "Europe/Amsterdam", daily_minutes: 40 },
 				}),
 			);
 			const cfg = loadConfig(dir);
-			expect(cfg.onboarded).toBe(true);
+			expect(isSoloInstance(cfg)).toBe(false);
+			expect(cfg.guardrails.kid_safe).toBe(true);
 			expect(cfg.companion.model).toBe("gemini-helium");
 			expect(cfg.companion.effort).toBe("medium");
 			expect(cfg.guardrails.timezone).toBe("Europe/Amsterdam");
-
-			writeFileSync(join(dir, "config.json"), JSON.stringify({ onboarded: false }));
-			expect(loadConfig(dir).onboarded).toBe(false);
 		} finally {
 			if (prevModel === undefined) delete process.env.KUKAI_MODEL;
 			else process.env.KUKAI_MODEL = prevModel;
 			if (prevEffort === undefined) delete process.env.KUKAI_EFFORT;
 			else process.env.KUKAI_EFFORT = prevEffort;
 		}
+	});
+
+	test("stripMarkdownForSpeech removes markdown formatting cleanly for TTS", () => {
+		const raw = "## Jazz!\n1. **The Lean** makes *notes* feel alive — try `swing` or [this toy](https://example.com).";
+		expect(stripMarkdownForSpeech(raw)).toBe(
+			"Jazz! 1. The Lean makes notes feel alive — try swing or this toy.",
+		);
 	});
 
 	test("normalizeEffort accepts valid effort tiers and rejects unknown values", () => {

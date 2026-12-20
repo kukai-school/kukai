@@ -44,7 +44,6 @@ export const GEMINI_TTS_VOICES = [
 ] as const;
 
 export type InstanceConfig = {
-	onboarded: boolean;
 	companion: {
 		name: string;
 		voice: string;
@@ -73,7 +72,6 @@ export type InstanceConfig = {
 };
 
 type RawConfig = {
-	onboarded?: boolean;
 	companion?: Partial<InstanceConfig["companion"]>;
 	learner?: Partial<InstanceConfig["learner"]>;
 	guides?: GuideEntry[];
@@ -234,12 +232,11 @@ export function loadConfig(stateDir: string): InstanceConfig {
 	}
 
 	const share = (envShare ?? raw.urls?.share ?? "http://localhost:8788").replace(/\/+$/, "");
-	const kidSafe = raw.guardrails?.kid_safe ?? (typeof age === "number" ? age < 16 : true);
+	const kidSafe = raw.guardrails?.kid_safe ?? (typeof age === "number" ? age < 16 : false);
 	const rawTz = raw.guardrails?.timezone ?? envTimezone ?? "UTC";
 	const timezone = resolveTimezone(rawTz);
 
 	return {
-		onboarded: configExists ? raw.onboarded !== false : false,
 		companion: {
 			name: raw.companion?.name ?? process.env.KUKAI_COMPANION_NAME ?? "Kūkai",
 			voice: raw.companion?.voice ?? envVoice ?? "Puck",
@@ -260,6 +257,10 @@ export function loadConfig(stateDir: string): InstanceConfig {
 			kid_safe: kidSafe,
 		},
 	};
+}
+
+export function isSoloInstance(cfg: InstanceConfig): boolean {
+	return cfg.guides.length === 1 && cfg.guides[0].role === "self";
 }
 
 export function primaryGuide(cfg: InstanceConfig): GuideEntry {

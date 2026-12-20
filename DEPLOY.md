@@ -52,43 +52,51 @@ Ask naturally across 2–3 short turns so it feels effortless for both **adult s
 
 1. **Who is this Kūkai for?**
    - Yourself (independent adult learner, `role: "self"`) or a child/student (`guardian` or `mentor`)?
-   - Name, age *(optional)*, spoken languages, and timezone *(suggest their local timezone and confirm)*.
+   - Name, age *(optional)*, spoken language(s), and timezone *(detect their local timezone and confirm)*.
 2. **Curiosity & how they learn best:**
-   - What 2–3 subjects, crafts, or projects do they want to explore intentionally right now?
-   - How do they learn best (interactive tinkering/simulations, first-principles systems, creative projects, calm storytelling) and what existing passions/metaphors click for them?
-3. **Style, rhythm & devices:**
+   - What 2–4 subjects, crafts, or projects do they want to explore right now?
+   - How do they learn best (first-principles mental models, interactive tinkering/simulations, creative projects, Socratic dialogue) and what existing passions/metaphors click for them?
+3. **Philosophy, voice & devices:**
    - Recommend 1–2 fitting philosophy presets based on their answers (e.g. *Feynman First-Principles* or *Constructionist Studio* for builders and adult self-learners; *Montessori*, *Waldorf*, *Socratic*, or *Mastery*).
-   - Confirm companion name & voice (default: **`Kūkai` / `Puck`**), optional daily rhythm / quiet hours (adults can leave `daily_minutes` unset/0 or set a focus rhythm), default `boxd.sh` URLs vs. custom domains, and primary devices (macOS, iPad/iPhone, Android, Omarchy/Linux).
+   - Invite them to pick a companion voice at **`https://kukai.school/voices`** (quick pre-rendered samples — or stick with default **`Puck`**) and confirm companion name (default: **`Kūkai`**).
+   - Confirm preferred VM name (e.g. `kukai-maya` or `kukai-alex`), default `boxd.sh` URLs vs. custom domains, and primary devices (macOS, Android, iPhone/iPad, Omarchy/Linux).
+   - **Guardrails are opt-in and off by default:** Do *not* push daily limits or quiet hours on adults. Only ask if setting up for a child (`guardian`) or if the user asks for a focus rhythm.
 
 ### Phase 3: Provision, Personalize, Verify & Hand Off
 
-1. **Provision the VM:**
-   - Clone this repo locally (if not already present) and run `./agent/provision <vm-name>` (e.g. `kukai-maya` or `kukai-me`), or follow the manual commands below.
-2. **Personalize (Two Options — Ask Which They Prefer):**
-   - **Option A — Agent-preloaded (ready on first click):** Write `~/agent-state/config.json` (with `"onboarded": true`, `timezone`, `guardrails`, `guides`), copy/tailor `philosophy.yaml`, write `learner_profile.md` & `MEMORY.md`, and seed `knowledge_graph.json` with 2–3 tailored **Learning Streams** (each with a Living Plan and 2–3 Fog-of-War Frontier Sprouts). Then run `sudo systemctl restart kukai` on the VM so it picks up `config.json`.
-   - **Option B — In-Browser Onboarding Wizard:** Leave `~/agent-state/config.json` absent so opening the Guide URL auto-launches the 3-step setup wizard (great if they want to audition TTS voices live).
+1. **Provision the VM (no local repo clone needed!):**
+   - Do **not** clone Kūkai onto the user's laptop unless they are developing Kūkai itself. Run the provision script directly (pass `--solo` for `role: "self"`):
+     ```bash
+     curl -fsSL https://raw.githubusercontent.com/kukai-school/kukai/main/agent/provision | bash -s -- <vm-name> --solo
+     ```
+     *(Omit `--solo` for a guardian + learner setup; or follow the manual `boxd` commands below.)*
+2. **Personalize directly on the VM (ready on first click):**
+   - Write **`~/agent-state/config.json`** (companion name, voice, learner, guides, `urls.share`, `guardrails` with `kid_safe: false` for adults and `daily_minutes`/`quiet_hours` omitted unless requested).
+   - Copy/tailor **`~/agent-state/philosophy.yaml`** from `~/kukai/presets/<preset>.yaml`.
+   - Write **`~/agent-state/learner_profile.md`** and **`~/agent-state/memory/MEMORY.md`** with what you learned in Phase 2.
+   - Seed **`~/agent-state/knowledge_graph.json`** with their tailored **Learning Streams** — each with a thoughtful, non-textbook **Living Plan** and **2–3 specific, intriguing Fog-of-War Frontier Sprouts** (never generic placeholders!).
+   - The server **hot-reloads `config.json`** automatically; restart `sudo systemctl restart kukai` only if you want to verify a clean boot.
 3. **Verify `/health`:**
    - Confirm `curl -fsS https://api.<vm>.boxd.sh/health` returns `"ok": true`.
 4. **Hand Off Clearly:**
-   - Print the **Guide Studio URL** (`https://api.<vm>.boxd.sh/?token=<GUARDIAN_TOKEN>`).
-   - Print the **Learner Setup URL** (`https://api.<vm>.boxd.sh/?token=<LEARNER_TOKEN>` — saves the token automatically and strips it from the address bar).
-   - Give the **device install instruction** matching their device (Safari → Add to Dock / Home Screen, or `omarchy-webapp-install`).
-   - Remind them to save both tokens in their password manager.
+   - **If solo (`role: "self"`):** Print **one** Studio Setup Link (`https://api.<vm>.boxd.sh/?token=<GUARDIAN_TOKEN>`) — opening it once on any device (laptop, phone, tablet) saves the token to `localStorage`, strips `?token=` from the URL, and gives full access to **Settings**.
+   - **If `guardian` / `mentor`:** Print both the **Guide Studio Link** (`GUARDIAN_TOKEN`) for the parent/mentor and the **Learner Setup Link** (`LEARNER_TOKEN`) for the learner's device.
+   - Give the **device install instruction** matching their devices (Safari → Add to Dock, Android Chrome → Add to Home screen / Install app, iOS Share → Add to Home Screen, or `omarchy-webapp-install`).
+   - Remind them to save their token(s) in their password manager, and mention that they can **ask Kūkai directly in chat** anytime to evolve its own voice, teaching style, philosophy, or add custom tools in `~/agent-state/tools/`.
 
 ---
 
 ## Quick Path: One-Command Provisioning (`agent/provision`)
 
-Once `boxd` is logged in, Antigravity is connected (`boxd manage integrations connect antigravity`), and `GEMINI_API_KEY` is set in `boxd env` (`--scope private` in named/team orgs), spin up a complete instance from your laptop in one command:
+Once `boxd` is logged in, Antigravity is connected (`boxd manage integrations connect antigravity`), and `GEMINI_API_KEY` is set in `boxd env` (`--scope private` in named/team orgs), spin up a complete instance from your laptop in one command (without cloning the repo locally):
 
 ```bash
-./agent/provision kukai-maya
+curl -fsSL https://raw.githubusercontent.com/kukai-school/kukai/main/agent/provision | bash -s -- kukai-alex --solo
 ```
 
-It runs pre-flight checks (auth, active org, Antigravity integration, `GEMINI_API_KEY` presence & scope), creates the VM, writes per-instance tokens into `chmod 600 ~/agent-state/.env`, runs `setup.sh` (auto-installing `bun` if needed), binds isolated `api` (`8787`) and `share` (`8788`) HTTPS proxies, checks `/health`, and prints:
-- The **Guide Onboarding URL** (`https://api.<vm>.boxd.sh/?token=<GUARDIAN_TOKEN>`) — opens the built-in 3-step setup wizard (learner, timezone/quiet hours, philosophy, voice test, and Day-1 starter Learning Streams).
-- The **Learner Setup URL** (`https://api.<vm>.boxd.sh/?token=<LEARNER_TOKEN>`) — open once on the learner's device; it saves the token automatically and strips it from the URL.
-- The ready-to-run **`omarchy-webapp-install`** command for Linux / Omarchy notebooks.
+*(Omit `--solo` for a parent/guardian + learner setup.)*
+
+It runs pre-flight checks (auth, active org, Antigravity integration, `GEMINI_API_KEY` presence & scope), creates the VM, writes per-instance tokens into `chmod 600 ~/agent-state/.env`, clones `~/kukai` on the VM, runs `setup.sh` (auto-installing `bun` if needed), binds isolated `api` (`8787`) and `share` (`8788`) HTTPS proxies, checks `/health`, and prints your ready-to-open Studio link(s) and `omarchy-webapp-install` command.
 
 ### Testing Models (`agent/bench`)
 
@@ -170,7 +178,7 @@ boxd machine exec "$VM" -- bash -lc '
 '
 ```
 
-*(Optional)* Upload your family or solo config (edit `agent/config.example.json` first). Skip uploading `config.json` if you want the 3-step In-Browser Onboarding Wizard (Step 5) to auto-open on first visit. Only upload `config.json` here if you (or your AI agent) are pre-configuring everything ahead of time:
+*(Optional)* Upload your config (edit `agent/config.example.json` first):
 ```bash
 boxd machine cp ./my-config.json "$VM:agent-state/config.json"
 ```
@@ -190,18 +198,7 @@ curl -s "https://api.${VM}.boxd.sh/health" | jq .
 
 ---
 
-## Step 5: Complete the In-Browser Onboarding Wizard
-
-Open the Guide Onboarding link (`https://api.<VM>.boxd.sh/?token=<GUARDIAN_TOKEN>`):
-1. Set companion name, learner name/age/languages, timezone, daily minutes, and quiet hours.
-2. Pick one of the 6 philosophy presets (`constructionist`, `montessori`, `waldorf`, `socratic`, `feynman`, `mastery`) and test/choose a voice.
-3. Select 2–3 starter **Learning Streams** (plus optional custom streams and a first Nudge Seed) so Day 1 opens to an inviting Atlas with Living Plans and Frontier Sprouts.
-
-*(If `config.json` was already preloaded in Step 3, you can still open or re-run the wizard anytime via **Guide → Onboarding Wizard**.)*
-
----
-
-## Step 6: Optional Custom Domains (e.g. `kukai.yourdomain.dev` + `play.yourdomain.dev`)
+## Step 5: Optional Custom Domains (e.g. `kukai.yourdomain.dev` + `play.yourdomain.dev`)
 
 Keep the Studio app and public shareable creations on **two separate origins** so learner-built JS can never touch Studio tokens:
 - Bind custom domains after setting DNS records:
@@ -212,15 +209,16 @@ Keep the Studio app and public shareable creations on **two separate origins** s
 
 ---
 
-## Step 7: Open on Any Device (Laptop, iPad, iPhone, Android, Omarchy)
+## Step 6: Open on Any Device (Laptop, iPad, iPhone, Android, Omarchy)
 
-1. Open the Learner Setup URL (`https://api.<VM>.boxd.sh/?token=<LEARNER_TOKEN>`) once on the device — it saves the token automatically and strips it from the address bar.
+1. Open your Setup URL (`https://api.<VM>.boxd.sh/?token=<TOKEN>`) once on each device — it saves the token automatically to `localStorage` and strips it from the address bar.
 2. Install as a standalone app:
-   - **iOS / iPadOS / Android:** Share → *Add to Home Screen*
-   - **Omarchy / Linux:** `omarchy-webapp-install "Kūkai" "https://<your-studio-url>/?token=<LEARNER_TOKEN>" "https://<your-studio-url>/logo.svg"`
+   - **iOS / iPadOS:** Safari Share → *Add to Home Screen*
+   - **Android:** Chrome `⋮` menu → *Add to Home screen* / *Install app*
+   - **Omarchy / Linux:** `omarchy-webapp-install "Kūkai" "https://<your-studio-url>/?token=<TOKEN>" "https://<your-studio-url>/logo.svg"`
    - **macOS:** Safari → *File → Add to Dock* (or pin in your Menu Bar with MenubarX)
 3. Press **Space** (or click the **Voice Orb**) to talk anytime — tapping **⤢** expands the Canvas fullscreen with a floating mini Voice Orb.
-4. Click **Guide** in the top bar (when logged in with `GUARDIAN_TOKEN`) to tune voice, model/effort, guardrails, philosophy, learner profile, and Nudge Seeds.
+4. Click **Settings** (solo) or **Guide** (guardian/mentor) in the top bar anytime to tune voice, model/effort, philosophy, learner profile, Nudge Seeds, and optional rhythm guardrails — or simply tell Kūkai in chat how you want it to adapt.
 
 ---
 

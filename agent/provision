@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # provision — one-command provisioning for a fresh self-hosted Kūkai instance on boxd.
 # Usage:
-#   ./agent/provision <vm-name> [--vcpu 2] [--memory 8G] [--repo <git-url>] [--rotate-tokens] [--auto-hibernate 900]
+#   ./agent/provision <vm-name> [--solo] [--vcpu 2] [--memory 8G] [--repo <git-url>] [--rotate-tokens] [--auto-hibernate 900]
 set -euo pipefail
 
 if [ $# -lt 1 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
@@ -9,6 +9,7 @@ if [ $# -lt 1 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
 Usage: ./agent/provision <vm-name> [options]
 
 Options:
+  --solo                   Solo adult learner mode (prints a single Studio Setup Link)
   --vcpu <n>               vCPU count: 1, 2, 4, or 8 (default: 2)
   --memory <size>          Memory size: 4G, 8G, 16G, or 32G (default: 8G)
   --auto-hibernate <sec>   Idle seconds before auto-hibernate (default: 900)
@@ -21,6 +22,7 @@ fi
 VM="$1"
 shift
 
+SOLO=false
 VCPU="2"
 MEMORY="8G"
 AUTO_HIBERNATE="900"
@@ -29,6 +31,7 @@ ROTATE_TOKENS=false
 
 while [ $# -gt 0 ]; do
 	case "$1" in
+		--solo) SOLO=true; shift ;;
 		--vcpu) VCPU="$2"; shift 2 ;;
 		--memory) MEMORY="$2"; shift 2 ;;
 		--auto-hibernate) AUTO_HIBERNATE="$2"; shift 2 ;;
@@ -166,22 +169,40 @@ boxd machine proxy add share --vm "$VM" --port 8788 2>/dev/null || echo "Proxy '
 echo "== Verifying /health"
 curl -fsS --max-time 10 "${API_URL}/health" && echo || echo "Warning: ${API_URL}/health did not respond yet (certificate may still be provisioning)."
 
-cat <<EOF
+if [ "$SOLO" = true ]; then
+	cat <<EOF
 
 ====================================================================
 Kūkai instance '$VM' is ready!
 
-1. Guide Onboarding Wizard (open this FIRST to set up learner,
-   philosophy, voice, and Day-1 Learning Streams):
+1. Your Studio Setup Link (open once on each device — laptop, phone,
+   or tablet — it saves your token automatically and cleans the URL):
+   ${API_URL}/?token=${GUARDIAN_TOKEN}
+
+2. Omarchy / Linux Webapp Install:
+   omarchy-webapp-install "Kūkai" "${API_URL}/?token=${GUARDIAN_TOKEN}" "${API_URL}/logo.svg"
+
+Save your token in your password manager.
+====================================================================
+EOF
+else
+	cat <<EOF
+
+====================================================================
+Kūkai instance '$VM' is ready!
+
+1. Guide Studio Link (for parent / mentor — includes Settings,
+   Philosophy, Nudge Seeds, and Digests):
    ${API_URL}/?token=${GUARDIAN_TOKEN}
 
 2. Learner Setup Link (open once on the learner's device — logs in
    automatically and strips the token from the URL):
    ${API_URL}/?token=${LEARNER_TOKEN}
 
-3. Omarchy / Linux Webapp Install (run on the learner's notebook):
+3. Omarchy / Linux Webapp Install (for the learner's notebook):
    omarchy-webapp-install "Kūkai" "${API_URL}/?token=${LEARNER_TOKEN}" "${API_URL}/logo.svg"
 
 Save both tokens in your password manager.
 ====================================================================
 EOF
+fi

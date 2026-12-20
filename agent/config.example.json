@@ -9,25 +9,22 @@
     "builder_effort": ""
   },
   "learner": {
-    "id": "maya",
-    "name": "Maya",
-    "age": 10,
+    "id": "alex",
+    "name": "Alex",
     "languages": ["English"]
   },
   "guides": [
     {
       "id": "alex",
       "name": "Alex",
-      "role": "guardian"
+      "role": "self"
     }
   ],
   "urls": {
-    "share": "https://share.kukai-1.boxd.sh"
+    "share": "https://share.kukai-alex.boxd.sh"
   },
   "guardrails": {
-    "daily_minutes": 45,
-    "quiet_hours": "21:00-07:00",
     "timezone": "Europe/Amsterdam",
-    "kid_safe": true
+    "kid_safe": false
   }
 }

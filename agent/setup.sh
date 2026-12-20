@@ -26,7 +26,7 @@ if [ "${#missing[@]}" -gt 0 ]; then
 	echo "ERROR: missing required tools: ${missing[*]}" >&2
 	exit 1
 fi
-mkdir -p "$HOME/.local/bin" "$STATE/memory" "$STATE/media" "$STATE/canvas" "$STATE/streams" "$HOME/public"
+mkdir -p "$HOME/.local/bin" "$STATE/memory" "$STATE/media" "$STATE/canvas" "$STATE/streams" "$STATE/tools" "$HOME/public"
 for f in canvas imagine say shot builder stream recall reload kukai; do
 	[ -f "$AGENT/$f" ] && install -m 755 "$AGENT/$f" "$HOME/.local/bin/$f"
 done

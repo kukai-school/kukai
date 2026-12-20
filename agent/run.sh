@@ -7,7 +7,7 @@ if [ -f "$STATE/.env" ]; then
 	source "$STATE/.env"
 	set +a
 fi
-export PATH="$(npm prefix -g 2>/dev/null)/bin:$HOME/.local/bin:$HOME/.bun/bin:/usr/local/bin:$PATH"
+export PATH="$STATE/tools:$(npm prefix -g 2>/dev/null)/bin:$HOME/.local/bin:$HOME/.bun/bin:/usr/local/bin:$PATH"
 REPO="${KUKAI_REPO:-$HOME/kukai}"
 cd "$REPO"
 exec bun "$REPO/agent/server.ts"

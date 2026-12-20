@@ -21,8 +21,8 @@ import { hostname } from "node:os";
 import { extname, join, resolve } from "node:path";
 import {
 	GEMINI_TTS_VOICES,
-	type GuideRole,
 	isInQuietHours,
+	isSoloInstance,
 	isValidQuietHours,
 	isValidTimezone,
 	loadConfig,
@@ -45,7 +45,7 @@ import {
 	writeLearnerProfile,
 	writePhilosophyYaml,
 } from "./philosophy.ts";
-import { compileSessionContext } from "./prompt.ts";
+import { compileSessionContext, stripMarkdownForSpeech } from "./prompt.ts";
 import { readRecentDigests, runReflectionPass } from "./reflect.ts";
 import { normalizeEffort, runAgyTurn } from "./runner.ts";
 
@@ -55,15 +55,18 @@ const STATE = process.env.KUKAI_STATE_DIR ?? join(HOME, "agent-state");
 const MEMORY_DIR = join(STATE, "memory");
 const MEDIA_DIR = join(STATE, "media");
 const CANVAS_DIR = join(STATE, "canvas");
+const TOOLS_DIR = join(STATE, "tools");
 const PUBLIC_DIR = process.env.KUKAI_PUBLIC_DIR ?? join(HOME, "public");
 const API_PORT = Number(process.env.KUKAI_API_PORT ?? 8787);
 const SHARE_PORT = Number(process.env.KUKAI_SHARE_PORT ?? 8788);
 
-for (const d of [STATE, MEMORY_DIR, MEDIA_DIR, CANVAS_DIR, PUBLIC_DIR]) {
+for (const d of [STATE, MEMORY_DIR, MEDIA_DIR, CANVAS_DIR, TOOLS_DIR, PUBLIC_DIR]) {
 	mkdirSync(d, { recursive: true });
 }
 
-const CONFIG = loadConfig(STATE);
+const CONFIG_PATH = join(STATE, "config.json");
+let CONFIG = loadConfig(STATE);
+let configMtimeMs = existsSync(CONFIG_PATH) ? statSync(CONFIG_PATH).mtimeMs : 0;
 const SHARE_URL = CONFIG.urls.share;
 const GUIDE_TOKEN = process.env.GUARDIAN_TOKEN ?? process.env.PARENT_TOKEN ?? process.env.KUKAI_API_TOKEN ?? "";
 const LEARNER_TOKEN = process.env.LEARNER_TOKEN ?? process.env.CHILD_TOKEN ?? "";
@@ -84,14 +87,26 @@ const activeBuilderModel = () => CONFIG.companion.builder_model || "gemini-4-neo
 const activeBuilderEffort = () => normalizeEffort(CONFIG.companion.builder_effort);
 const activeGuide = () => primaryGuide(CONFIG);
 
-function slugifyId(raw: string, fallback = "item"): string {
-	return (
-		raw
-			.toLowerCase()
-			.replace(/[^a-z0-9]+/g, "-")
-			.replace(/^-+|-+$/g, "")
-			.slice(0, 48) || fallback
-	);
+function persistConfig(): void {
+	saveConfig(STATE, CONFIG);
+	if (existsSync(CONFIG_PATH)) configMtimeMs = statSync(CONFIG_PATH).mtimeMs;
+}
+
+/** Hot-reload ~/agent-state/config.json if edited externally (e.g., by Kūkai itself). */
+function refreshConfigIfChanged(): void {
+	if (!existsSync(CONFIG_PATH)) return;
+	const mtime = statSync(CONFIG_PATH).mtimeMs;
+	if (mtime === configMtimeMs) return;
+	configMtimeMs = mtime;
+	const next = loadConfig(STATE);
+	const voiceChanged =
+		next.companion.voice !== currentVoice || (next.companion.voice_style ?? "") !== currentVoiceStyle;
+	CONFIG = next;
+	currentVoice = next.companion.voice;
+	currentVoiceStyle = next.companion.voice_style ?? "Warm, curious, lively conversational pace";
+	if (voiceChanged) ttsCache.clear();
+	contextDirty = true;
+	log({ kind: "config_reloaded", voice: currentVoice, model: activeMainModel() });
 }
 
 ensurePhilosophyFile(STATE, REPO);
@@ -315,6 +330,7 @@ function recentHistory(limit = 30): Array<{ t: string; sender: string; message: 
 
 async function drain() {
 	if (busy || queue.length === 0) return;
+	refreshConfigIfChanged();
 	busy = true;
 	stopped = false;
 	const item = queue.shift()!;
@@ -419,6 +435,7 @@ async function drain() {
 		}
 
 		const isErr = res.code !== 0 || r?.status === "ERROR";
+		refreshConfigIfChanged();
 		const errMsg = isErr ? (r?.error || res.stderr.trim().slice(-500) || `exit ${res.code}`) : undefined;
 		const isAuthErr = Boolean(
 			isErr && /authentication required|authentication failed|not logged in|oauth/i.test(`${errMsg ?? ""} ${res.stderr}`),
@@ -590,24 +607,22 @@ async function geminiSpeakCached(
 
 async function geminiSpeak(text: string, voice = currentVoice, style = currentVoiceStyle): Promise<Buffer> {
 	if (!GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured on server");
-	const styleCue = style ? `Delivery style: ${style}. ` : "";
+	const spoken = stripMarkdownForSpeech(text);
+	if (!spoken) throw new Error("empty spoken text");
 	let lastErr = "Gemini TTS failed";
+	let useStyleMetadata = Boolean(style && style.trim());
 	for (let attempt = 1; attempt <= 2; attempt++) {
+		const part: Record<string, unknown> = { text: spoken };
+		if (useStyleMetadata && style.trim()) {
+			part.speechMetadata = { style: style.trim() };
+		}
 		const res = await fetch(
 			`https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent`,
 			{
 				method: "POST",
 				headers: { "x-goog-api-key": GEMINI_API_KEY, "content-type": "application/json" },
 				body: JSON.stringify({
-					contents: [
-						{
-							parts: [
-								{
-									text: `${styleCue}Read the following text aloud verbatim in its original language without translating, adding, or answering anything:\n\n${text}`,
-								},
-							],
-						},
-					],
+					contents: [{ parts: [part] }],
 					generationConfig: {
 						responseModalities: ["AUDIO"],
 						speechConfig: {
@@ -622,15 +637,19 @@ async function geminiSpeak(text: string, voice = currentVoice, style = currentVo
 		const data = (await res.json().catch(() => null)) as any;
 		if (!res.ok) {
 			lastErr = data?.error?.message || `Gemini TTS HTTP ${res.status}`;
+			// If the model rejects speechMetadata, retry with plain verbatim text only.
+			if (res.status === 400 && useStyleMetadata) {
+				useStyleMetadata = false;
+			}
 			continue;
 		}
-		const part = (data?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p?.inlineData?.data);
-		if (!part?.inlineData?.data) {
+		const outPart = (data?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p?.inlineData?.data);
+		if (!outPart?.inlineData?.data) {
 			lastErr = "Gemini TTS returned no audio";
 			continue;
 		}
-		const raw = Buffer.from(part.inlineData.data, "base64");
-		const mime = String(part.inlineData.mimeType ?? "");
+		const raw = Buffer.from(outPart.inlineData.data, "base64");
+		const mime = String(outPart.inlineData.mimeType ?? "");
 		if (mime.includes("wav")) return raw;
 		const rateMatch = mime.match(/rate=(\d+)/i);
 		const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
@@ -872,10 +891,11 @@ Bun.serve({
 		}
 
 		if (url.pathname === "/api/state" && req.method === "GET") {
+			refreshConfigIfChanged();
 			const phil = readPhilosophy(STATE, REPO);
 			return jsonRes({
 				role,
-				onboarded: Boolean(CONFIG.onboarded),
+				solo: isSoloInstance(CONFIG),
 				instance: {
 					companion: CONFIG.companion.name,
 					learner: { id: CONFIG.learner.id, name: CONFIG.learner.name },
@@ -912,15 +932,17 @@ Bun.serve({
 			return jsonRes(graphStore.get());
 		}
 
-		// Guide-only endpoints (philosophy, nudge seeds, memory, digests, reflection, guardrails, model, onboarding)
+		// Guide / owner endpoints (philosophy, nudge seeds, memory, digests, reflection, guardrails, model, voice)
 		if (url.pathname === "/api/guide/state" && req.method === "GET") {
 			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			refreshConfigIfChanged();
 			const phil = readPhilosophy(STATE, REPO);
 			const memoryPath = join(MEMORY_DIR, "MEMORY.md");
+			const solo = isSoloInstance(CONFIG);
 			return jsonRes({
-				onboarded: Boolean(CONFIG.onboarded),
+				solo,
 				config: CONFIG,
-				learner_token: LEARNER_TOKEN,
+				setup_token: solo ? GUIDE_TOKEN : LEARNER_TOKEN,
 				philosophy: phil,
 				presets: listPresets(REPO),
 				learner_profile: readLearnerProfile(STATE),
@@ -967,7 +989,7 @@ Bun.serve({
 			if (typeof body?.kid_safe === "boolean") {
 				CONFIG.guardrails.kid_safe = body.kid_safe;
 			}
-			saveConfig(STATE, CONFIG);
+			persistConfig();
 			contextDirty = true;
 			log({ kind: "guardrails_update", guardrails: CONFIG.guardrails });
 			return jsonRes({
@@ -992,7 +1014,7 @@ Bun.serve({
 			if (body?.builder_effort !== undefined) {
 				CONFIG.companion.builder_effort = normalizeEffort(String(body.builder_effort ?? ""));
 			}
-			saveConfig(STATE, CONFIG);
+			persistConfig();
 			log({
 				kind: "model_update",
 				model: activeMainModel(),
@@ -1023,136 +1045,6 @@ Bun.serve({
 			return jsonRes({ ok: true, graph: graphStore.get() });
 		}
 
-		if (url.pathname === "/api/guide/onboard" && req.method === "POST") {
-			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
-			const body = (await req.json().catch(() => null)) as any;
-			if (!body || typeof body !== "object") return jsonRes({ error: "bad payload" }, 400);
-
-			const companionName = String(body.companion_name ?? CONFIG.companion.name).trim() || "Kūkai";
-			const learnerName = String(body.learner_name ?? CONFIG.learner.name).trim() || "Explorer";
-			const learnerId = slugifyId(body.learner_id || learnerName, "learner");
-			const rawAge = body.learner_age === "" || body.learner_age == null ? undefined : Number(body.learner_age);
-			const age = typeof rawAge === "number" && Number.isFinite(rawAge) && rawAge > 0 ? Math.round(rawAge) : undefined;
-			const languages = Array.isArray(body.languages)
-				? body.languages.map((s: unknown) => String(s).trim()).filter(Boolean)
-				: String(body.languages ?? "")
-						.split(",")
-						.map((s) => s.trim())
-						.filter(Boolean);
-
-			const guideName = String(body.guide_name ?? activeGuide().name).trim() || "Guide";
-			const rawRole = String(body.guide_role ?? activeGuide().role);
-			const guideRole: GuideRole = rawRole === "self" || rawRole === "mentor" ? rawRole : "guardian";
-			const guideId = slugifyId(guideName, "guide");
-
-			const tz = String(body.timezone ?? CONFIG.guardrails.timezone ?? "UTC").trim();
-			if (!isValidTimezone(tz)) return jsonRes({ error: `Invalid timezone: ${tz}` }, 400);
-			const dm = body.daily_minutes === "" || body.daily_minutes == null ? 0 : Number(body.daily_minutes);
-			if (!Number.isFinite(dm) || dm < 0) return jsonRes({ error: "invalid daily_minutes" }, 400);
-			const quietHours = String(body.quiet_hours ?? "").trim();
-			if (quietHours && !isValidQuietHours(quietHours)) {
-				return jsonRes({ error: "quiet_hours must be valid HH:MM-HH:MM with distinct start and end" }, 400);
-			}
-			const kidSafe = typeof body.kid_safe === "boolean" ? body.kid_safe : typeof age === "number" ? age < 16 : true;
-
-			const presetId = typeof body.preset === "string" ? body.preset.trim() : "";
-			if (presetId && !listPresets(REPO).some((p) => p.id === presetId)) {
-				return jsonRes({ error: `Unknown preset: ${presetId}` }, 400);
-			}
-
-			if (typeof body.voice === "string" && body.voice.trim()) {
-				const v = body.voice.trim();
-				if (!(GEMINI_TTS_VOICES as readonly string[]).includes(v)) {
-					return jsonRes({ error: `Unknown Gemini TTS voice: ${v}` }, 400);
-				}
-				currentVoice = v;
-				CONFIG.companion.voice = v;
-			}
-			if (typeof body.voice_style === "string") {
-				currentVoiceStyle = body.voice_style.trim().slice(0, 240);
-				CONFIG.companion.voice_style = currentVoiceStyle;
-			}
-
-			CONFIG.companion.name = companionName;
-			CONFIG.learner = {
-				id: learnerId,
-				name: learnerName,
-				age,
-				languages: languages.length > 0 ? languages : ["English"],
-			};
-			CONFIG.guides = [{ id: guideId, name: guideName, role: guideRole }];
-			CONFIG.guardrails = {
-				daily_minutes: dm > 0 ? Math.round(dm) : undefined,
-				quiet_hours: quietHours || undefined,
-				timezone: tz,
-				kid_safe: kidSafe,
-			};
-			CONFIG.onboarded = true;
-			saveConfig(STATE, CONFIG);
-			ttsCache.clear();
-
-			if (presetId) {
-				applyPreset(STATE, REPO, presetId);
-			}
-
-			if (typeof body.learner_profile === "string" && body.learner_profile.trim()) {
-				writeLearnerProfile(STATE, body.learner_profile.trim());
-			}
-
-			const memoryPath = join(MEMORY_DIR, "MEMORY.md");
-			const existingMemory = existsSync(memoryPath) ? readFileSync(memoryPath, "utf8") : "";
-			if (!existingMemory || existingMemory.length < 350) {
-				const agePart = age ? ` (${age} years old)` : "";
-				atomicWriteFileSync(
-					memoryPath,
-					`# ${CONFIG.learner.name}'s Memory\n\n- Name: ${CONFIG.learner.name}${agePart}\n- Languages: ${CONFIG.learner.languages.join(", ")}\n`,
-				);
-			}
-
-			if (Array.isArray(body.starter_streams)) {
-				for (const s of body.starter_streams) {
-					const title = String(s?.title ?? "").trim();
-					if (!title) continue;
-					const emoji = String(s?.emoji ?? "✨").trim() || "✨";
-					const plan = typeof s?.plan === "string" && s.plan.trim() ? s.plan.trim() : undefined;
-					const stream = graphStore.upsertStream({
-						id: typeof s?.id === "string" && s.id.trim() ? s.id.trim() : title,
-						title,
-						emoji,
-						plan,
-					});
-					const sprouts = Array.isArray(s?.sprouts) ? s.sprouts : [];
-					for (const sp of sprouts) {
-						const spTitle = String(sp ?? "").trim();
-						if (!spTitle) continue;
-						graphStore.sproutNode({
-							stream_id: stream.id,
-							title: spTitle,
-						});
-					}
-				}
-			}
-
-			if (typeof body.nudge_seed === "string" && body.nudge_seed.trim()) {
-				appendNudgeSeed(STATE, body.nudge_seed.trim(), undefined, guideName);
-			}
-
-			session.conversation_id = null;
-			session.turns = 0;
-			session.last_context_tokens = 0;
-			saveSession();
-			contextDirty = false;
-
-			log({ kind: "onboard_complete", learner: learnerId, companion: companionName, preset: body.preset ?? null });
-			broadcast({ type: "graph", graph: graphStore.get() });
-			return jsonRes({
-				ok: true,
-				onboarded: true,
-				config: CONFIG,
-				graph: graphStore.get(),
-			});
-		}
-
 		if (url.pathname === "/api/guide/voice" && req.method === "POST") {
 			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
 			const body = (await req.json().catch(() => null)) as any;
@@ -1168,7 +1060,7 @@ Bun.serve({
 				currentVoiceStyle = body.voice_style.trim().slice(0, 240);
 				CONFIG.companion.voice_style = currentVoiceStyle;
 			}
-			saveConfig(STATE, CONFIG);
+			persistConfig();
 			ttsCache.clear();
 			log({ kind: "voice_update", voice: currentVoice, voice_style: currentVoiceStyle });
 			return jsonRes({ ok: true, voice: currentVoice, voice_style: currentVoiceStyle });
@@ -1254,6 +1146,7 @@ Bun.serve({
 		}
 
 		if (url.pathname === "/api/speak" && req.method === "POST") {
+			refreshConfigIfChanged();
 			try {
 				const started = Date.now();
 				const body = (await req.json().catch(() => null)) as any;
@@ -1279,6 +1172,7 @@ Bun.serve({
 		}
 
 		if (url.pathname === "/api/chat" && req.method === "POST") {
+			refreshConfigIfChanged();
 			if (role === "learner" && isInQuietHours(CONFIG.guardrails.quiet_hours, CONFIG.guardrails.timezone)) {
 				return jsonRes(
 					{

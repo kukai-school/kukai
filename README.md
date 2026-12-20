@@ -58,9 +58,9 @@ It checks your `boxd` account/org, Antigravity integration, and `GEMINI_API_KEY`
 
 ### Option B — One-Command Provisioning (~2 minutes)
 ```bash
-./agent/provision kukai-maya
+curl -fsSL https://raw.githubusercontent.com/kukai-school/kukai/main/agent/provision | bash -s -- kukai-alex --solo
 ```
-It creates the `boxd` VM, configures isolated `api` + `share` HTTPS origins, generates per-instance tokens, runs setup, and prints your **Guide Onboarding Wizard** link, **Learner Setup** link, and `omarchy-webapp-install` command. See [**DEPLOY.md**](./DEPLOY.md) for manual steps, model benchmarking (`./agent/bench`), and device install instructions.
+*(Omit `--solo` for a parent/guardian + learner setup.)* It creates the `boxd` VM, configures isolated `api` + `share` HTTPS origins, generates per-instance tokens, runs setup, and prints your ready-to-open Studio link(s) and `omarchy-webapp-install` command. See [**DEPLOY.md**](./DEPLOY.md) for manual steps, model benchmarking (`./agent/bench`), and device install instructions.
 
 ---
 
