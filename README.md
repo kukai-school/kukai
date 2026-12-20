@@ -50,9 +50,11 @@ Every Kūkai instance has one **Learner** and zero or more optional **Guides**:
 
 For now, Kūkai is intentionally opinionated around [**boxd**](https://boxd.sh) (persistent Linux microVMs with automatic HTTPS, isolated `api` + `share` origins, and `auto-hibernate`) and **Antigravity (`agy`)**.
 
-### Option A — Tell Your AI Coding Agent
+### Option A — Tell Your AI Coding Agent *(Even If You're New to `boxd`)*
 Point Antigravity, Claude Code, Codex, or Cursor at this repo (or copy the prompt from [kukai.school](https://kukai.school)) and say:
-> *"Follow `DEPLOY.md` to deploy a fresh Kūkai instance on a new `boxd` VM for my 10-year-old."*
+> *"Follow `DEPLOY.md` to set up a private Kūkai instance on `boxd` — check my prerequisites first and interview me about who it's for."*
+
+It checks your `boxd` account/org, Antigravity integration, and `GEMINI_API_KEY` (walking you through anything missing without pasting secrets into chat), interviews you briefly about who is learning (yourself or a child/student), provisions the VM, and hands you ready-to-open Studio links.
 
 ### Option B — One-Command Provisioning (~2 minutes)
 ```bash

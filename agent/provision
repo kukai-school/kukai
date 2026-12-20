@@ -38,8 +38,76 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
-command -v boxd >/dev/null 2>&1 || { echo "Error: boxd CLI not found. Install it from https://boxd.sh first." >&2; exit 1; }
+if ! command -v boxd >/dev/null 2>&1; then
+	echo "Error: boxd CLI not found." >&2
+	echo "Install it first: curl -fsSL https://boxd.sh/downloads/install.sh | sh" >&2
+	echo "Then sign up / log in: boxd auth login" >&2
+	exit 1
+fi
 command -v openssl >/dev/null 2>&1 || { echo "Error: openssl not found." >&2; exit 1; }
+
+echo "== Pre-flight checks"
+AUTH_OUT="$(boxd auth 2>&1 || true)"
+if printf '%s\n' "$AUTH_OUT" | grep -qi "not logged in" || ! boxd machine list --json >/dev/null 2>&1; then
+	echo "Error: not logged in to boxd." >&2
+	echo "Run 'boxd auth login' to create an account or sign in, then re-run this script." >&2
+	exit 1
+fi
+ACTIVE_ORG="$(printf '%s\n' "$AUTH_OUT" | awk '/^[[:space:]]*org:/{sub(/^[[:space:]]*org:[[:space:]]*/, ""); print; exit}')"
+if [ -n "$ACTIVE_ORG" ]; then
+	echo "Active boxd org: $ACTIVE_ORG  (change with 'boxd auth switch <org>' if needed)"
+fi
+
+INTEG_OUT="$(boxd manage integrations 2>/dev/null || true)"
+if printf '%s\n' "$INTEG_OUT" | awk '$1=="antigravity" && $0 ~ /connected/ && $0 !~ /not connected/ {found=1} END{exit !found}'; then
+	echo "Antigravity (agy) integration: connected"
+else
+	echo "WARNING: Antigravity integration is NOT connected in this org."
+	echo "         Kūkai's reasoning & co-building runs on agy (your Google/Antigravity subscription)."
+	echo "         Run: boxd manage integrations connect antigravity"
+fi
+
+check_gemini_key() {
+	if command -v jq >/dev/null 2>&1; then
+		local env_json
+		env_json="$(boxd env list --json 2>/dev/null || echo '[]')"
+		if ! printf '%s\n' "$env_json" | jq -e 'any(.[]; .name == "GEMINI_API_KEY")' >/dev/null 2>&1; then
+			echo "missing"
+		elif printf '%s\n' "$env_json" | jq -e 'any(.[]; .name == "GEMINI_API_KEY" and (.scope == "private" or .scope == "all"))' >/dev/null 2>&1; then
+			echo "ok"
+		else
+			echo "shared_only"
+		fi
+	else
+		local env_txt
+		env_txt="$(boxd env list 2>/dev/null || true)"
+		if ! printf '%s\n' "$env_txt" | grep -q "GEMINI_API_KEY"; then
+			echo "missing"
+		elif printf '%s\n' "$env_txt" | awk '$1=="GEMINI_API_KEY" && ($0 ~ /private/ || $0 ~ /all/) {found=1} END{exit !found}'; then
+			echo "ok"
+		else
+			echo "shared_only"
+		fi
+	fi
+}
+
+GEMINI_STATUS="$(check_gemini_key)"
+case "$GEMINI_STATUS" in
+	ok)
+		echo "GEMINI_API_KEY: set (reachable by private VMs)"
+		;;
+	shared_only)
+		echo "WARNING: GEMINI_API_KEY is only set with scope 'shared' — private VMs will NOT receive it."
+		echo "         Fix with: boxd env scope GEMINI_API_KEY private --from shared"
+		;;
+	missing)
+		echo "NOTE: GEMINI_API_KEY is not set in 'boxd env' yet."
+		echo "      Voice STT/TTS and Nano Banana 3 image generation need it (https://aistudio.google.com/apikey)."
+		echo "      Run in your terminal (never paste keys into chat):"
+		echo "        boxd env set GEMINI_API_KEY --secret --scope private --domains generativelanguage.googleapis.com"
+		echo "      (omit --scope private if using a personal-only account)"
+		;;
+esac
 
 echo "== Checking boxd machine: $VM"
 if boxd machine get "$VM" >/dev/null 2>&1; then
@@ -51,14 +119,6 @@ fi
 
 API_URL="https://api.${VM}.boxd.sh"
 SHARE_URL="https://share.${VM}.boxd.sh"
-
-echo "== Checking GEMINI_API_KEY secret"
-if ! boxd env list 2>/dev/null | grep -q "GEMINI_API_KEY"; then
-	echo "NOTE: GEMINI_API_KEY is not set in 'boxd env'."
-	echo "      Voice STT/TTS and image generation need it:"
-	echo "      boxd env set GEMINI_API_KEY --secret --scope private --domains generativelanguage.googleapis.com"
-	echo "      # omit --scope private if using a personal-only account"
-fi
 
 echo "== Configuring per-instance ~/agent-state/.env"
 EXISTING_ENV="$(boxd machine exec "$VM" -- bash -lc 'test -f ~/agent-state/.env && cat ~/agent-state/.env || true' 2>/dev/null || true)"
