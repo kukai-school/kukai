@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/kukai-logo-512.png" width="88" height="88" alt="Kukai logo" />
+  <img src="docs/assets/kukai-logo-512.png" width="88" height="88" alt="Kūkai logo" />
 </p>
 
-<h1 align="center">Kukai</h1>
+<h1 align="center">Kūkai</h1>
 
 <p align="center">
   <strong>Poke the universe.</strong> · <a href="https://kukai.school">kukai.school</a>
@@ -10,7 +10,7 @@
 
 ---
 
-Most learning experiences today are built to maximize skill or knowledge acquisition. In a post-AI world, that is a meaningless goal. Kukai is an open-source, self-hostable curiosity engine for the post-AI world — built around a different objective: maximizing [the pleasure of finding things out](https://archive.org/details/ThePleasureOfFindingThingsOut_201809), with a companion that adapts to what you are interested in and how you learn best.
+Most learning experiences today are built to maximize skill or knowledge acquisition. In a post-AI world, that is a meaningless goal. Kūkai is an open-source, self-hostable curiosity engine for the post-AI world — built around a different objective: maximizing [the pleasure of finding things out](https://archive.org/details/ThePleasureOfFindingThingsOut_201809), with a companion that adapts to what you are interested in and how you learn best.
 
 ## Principles
 
@@ -25,11 +25,11 @@ Most learning experiences today are built to maximize skill or knowledge acquisi
 
 ---
 
-## How Kukai Works
+## How Kūkai Works
 
-- **Voice + Live Pokeable Canvas:** Talk naturally in any language while Kukai builds interactive simulations, math manipulatives, visualizers, playable games, or curated distraction-free video embeds right on your screen. When you move a slider or crash an orbit, the canvas reports its live state back to Kukai so it sees what you just tried.
-- **Learning Streams & Curiosity Atlas:** Open Kukai to an *"Ask anything..."* bar alongside 3–5 active **Learning Streams** (e.g. *Orbital Physics*, *Jazz Harmony*, *Spanish*). Every explored topic lights up and dynamically sprouts **2–3 Fog-of-War Frontier Nodes** — plus occasional **Cross-Stream Bridges** connecting separate worlds. Each stream keeps its own living plan and notebook folder.
-- **Configurable Philosophy & Living Learner Profile:** Start from 6 presets (*Constructionist Studio*, *Montessori Prepared Studio*, *Calm Waldorf Rhythm*, *Socratic Explorer*, *Feynman First-Principles*, *Structured Spiral & Mastery*) or write your own `philosophy.yaml`. Over time, Kukai updates `learner_profile.md` with how *this* person learns best.
+- **Voice + Live Pokeable Canvas:** Talk naturally in any language while Kūkai builds interactive simulations, math manipulatives, visualizers, playable games, or curated distraction-free video embeds right on your screen. When you move a slider or crash an orbit, the canvas reports its live state back to Kūkai so it sees what you just tried.
+- **Learning Streams & Curiosity Atlas:** Open Kūkai to an *"Ask anything..."* bar alongside 3–5 active **Learning Streams** (e.g. *Orbital Physics*, *Jazz Harmony*, *Spanish*). Every explored topic lights up and dynamically sprouts **2–3 Fog-of-War Frontier Nodes** — plus occasional **Cross-Stream Bridges** connecting separate worlds. Each stream keeps its own living plan and notebook folder.
+- **Configurable Philosophy & Living Learner Profile:** Start from 6 presets (*Constructionist Studio*, *Montessori Prepared Studio*, *Calm Waldorf Rhythm*, *Socratic Explorer*, *Feynman First-Principles*, *Structured Spiral & Mastery*) or write your own `philosophy.yaml`. Over time, Kūkai updates `learner_profile.md` with how *this* person learns best.
 - **The Workshop & Remixing:** Every game, simulation, or interactive story gets a clean, private-data-free share URL on an isolated origin (`~/public/<slug>/`) — and 1-click **Remix** to fork and evolve it further.
 - **Calm-Tech Defaults:** Zero streaks, XP bars, loot boxes, or red notification badges. Plain SQLite, Markdown, and JSON on your own machine.
 
@@ -37,7 +37,7 @@ Most learning experiences today are built to maximize skill or knowledge acquisi
 
 ## Roles
 
-Every Kukai instance has one **Learner** and zero or more optional **Guides**:
+Every Kūkai instance has one **Learner** and zero or more optional **Guides**:
 
 - **Learner:** Talks, pokes, builds, explores the Atlas, and shares creations from the Workshop.
 - **Guide (`guardian`):** Parents configure `philosophy.yaml`, quiet hours, and gentle **Nudge Seeds** (*"Weave in fractions if a game or recipe comes up"*), and read calm **Guide Digests** (what clicked + dinner-table questions) — without hovering or surveillance.
@@ -48,20 +48,20 @@ Every Kukai instance has one **Learner** and zero or more optional **Guides**:
 
 ## Quickstart (`boxd` + `agy`)
 
-For now, Kukai is intentionally opinionated around [**boxd**](https://boxd.sh) (persistent Linux microVMs with automatic HTTPS, isolated `api` + `share` origins, and `auto-hibernate`) and **Antigravity (`agy`)**.
+For now, Kūkai is intentionally opinionated around [**boxd**](https://boxd.sh) (persistent Linux microVMs with automatic HTTPS, isolated `api` + `share` origins, and `auto-hibernate`) and **Antigravity (`agy`)**.
 
 ### Option A — Tell Your AI Coding Agent
 Point Antigravity, Claude Code, Codex, or Cursor at this repo (or copy the prompt from [kukai.school](https://kukai.school)) and say:
-> *"Follow `DEPLOY.md` to deploy a fresh Kukai instance on a new `boxd` VM for my 10-year-old."*
+> *"Follow `DEPLOY.md` to deploy a fresh Kūkai instance on a new `boxd` VM for my 10-year-old."*
 
 ### Option B — Manual Setup (~3 minutes)
-See [**DEPLOY.md**](./DEPLOY.md) for the complete step-by-step setup, HTTPS proxy binding, and installing Kukai as a standalone app on **iPad / iPhone / Android** (PWA), **Omarchy / Linux** (`omarchy-webapp-install`), or **macOS** (Dock / Menu Bar).
+See [**DEPLOY.md**](./DEPLOY.md) for the complete step-by-step setup, HTTPS proxy binding, and installing Kūkai as a standalone app on **iPad / iPhone / Android** (PWA), **Omarchy / Linux** (`omarchy-webapp-install`), or **macOS** (Dock / Menu Bar).
 
 ---
 
 ## Architecture & Updates
 
-Everything personal lives outside the git repo, so updating Kukai is one command:
+Everything personal lives outside the git repo, so updating Kūkai is one command:
 
 ```bash
 kukai update
@@ -70,7 +70,7 @@ kukai update
 `kukai update` pulls upstream (`git pull --ff-only`), validates the build, waits for any active turn to finish, reloads the service, and **automatically rolls back** to `last-good-commit` if `/health` fails.
 
 ```
-~/kukai/                  # Generic Kukai codebase
+~/kukai/                  # Generic Kūkai codebase
 ├── DESIGN.md             # Bauhaus Workshop design system (Light + Dark)
 ├── PHILOSOPHY.md         # Pedagogical & co-design compass
 ├── DEPLOY.md             # Human + AI-agent deployment guide
@@ -105,4 +105,4 @@ kukai update
 
 ## License
 
-Source-available under the [**PolyForm Noncommercial License 1.0.0**](./LICENSE) — free to use, self-host, modify, and share for **personal, family, and friends use**. Commercial hosting is reserved for **Kukai Cloud** (`kukai.school`).
+Source-available under the [**PolyForm Noncommercial License 1.0.0**](./LICENSE) — free to use, self-host, modify, and share for **personal, family, and friends use**. Commercial hosting is reserved for **Kūkai Cloud** (`kukai.school`).
