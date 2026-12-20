@@ -13,9 +13,19 @@ step() { printf '\n== %s\n' "$*"; }
 
 step "tools & directories"
 export PATH="$(npm prefix -g 2>/dev/null)/bin:$HOME/.local/bin:$HOME/.bun/bin:/usr/local/bin:$PATH"
+if ! command -v bun >/dev/null 2>&1; then
+	echo "bun not found — installing..."
+	curl -fsSL https://bun.sh/install | bash
+	export PATH="$HOME/.bun/bin:$PATH"
+fi
+missing=()
 for t in bun jq agy git curl; do
-	command -v "$t" >/dev/null || echo "MISSING: $t"
+	command -v "$t" >/dev/null 2>&1 || missing+=("$t")
 done
+if [ "${#missing[@]}" -gt 0 ]; then
+	echo "ERROR: missing required tools: ${missing[*]}" >&2
+	exit 1
+fi
 mkdir -p "$HOME/.local/bin" "$STATE/memory" "$STATE/media" "$STATE/canvas" "$STATE/streams" "$HOME/public"
 for f in canvas imagine say shot builder stream recall reload kukai; do
 	[ -f "$AGENT/$f" ] && install -m 755 "$AGENT/$f" "$HOME/.local/bin/$f"

@@ -49,10 +49,6 @@ else
 	boxd machine new "$VM" --vcpu "$VCPU" --memory "$MEMORY" --auto-hibernate-timeout "$AUTO_HIBERNATE"
 fi
 
-echo "== Ensuring isolated HTTPS proxies (api:8787, share:8788)"
-boxd machine proxy add api --vm "$VM" --port 8787 2>/dev/null || echo "Proxy 'api' already configured (or check 'boxd machine proxy list')."
-boxd machine proxy add share --vm "$VM" --port 8788 2>/dev/null || echo "Proxy 'share' already configured (or check 'boxd machine proxy list')."
-
 API_URL="https://api.${VM}.boxd.sh"
 SHARE_URL="https://share.${VM}.boxd.sh"
 
@@ -60,8 +56,8 @@ echo "== Checking GEMINI_API_KEY secret"
 if ! boxd env list 2>/dev/null | grep -q "GEMINI_API_KEY"; then
 	echo "NOTE: GEMINI_API_KEY is not set in 'boxd env'."
 	echo "      Voice STT/TTS and image generation need it:"
-	echo "      boxd env set GEMINI_API_KEY --secret --domains generativelanguage.googleapis.com"
-	echo "      # add --scope private if in a team org"
+	echo "      boxd env set GEMINI_API_KEY --secret --scope private --domains generativelanguage.googleapis.com"
+	echo "      # omit --scope private if using a personal-only account"
 fi
 
 echo "== Configuring per-instance ~/agent-state/.env"
@@ -102,6 +98,10 @@ boxd machine exec "$VM" -- bash -lc "
 
 echo "== Running setup.sh"
 boxd machine exec "$VM" -- bash -lc '~/kukai/agent/setup.sh'
+
+echo "== Ensuring isolated HTTPS proxies (api:8787, share:8788)"
+boxd machine proxy add api --vm "$VM" --port 8787 2>/dev/null || echo "Proxy 'api' already configured (or check 'boxd machine proxy list')."
+boxd machine proxy add share --vm "$VM" --port 8788 2>/dev/null || echo "Proxy 'share' already configured (or check 'boxd machine proxy list')."
 
 echo "== Verifying /health"
 curl -fsS --max-time 10 "${API_URL}/health" && echo || echo "Warning: ${API_URL}/health did not respond yet (certificate may still be provisioning)."

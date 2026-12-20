@@ -61,8 +61,10 @@ This gives you two isolated automatic-HTTPS origins:
 
 1. Set `GEMINI_API_KEY` once for your `boxd` account (skip if already set):
 ```bash
-boxd env set GEMINI_API_KEY --secret --domains generativelanguage.googleapis.com
-# (prompts securely for the key; add --scope private if using a shared team org)
+boxd env set GEMINI_API_KEY --secret --scope private --domains generativelanguage.googleapis.com
+# (prompts securely for the key; in a team/named org, --scope private is required
+#  because the default scope is `shared`, which private VMs do not receive.
+#  Omit --scope private if using a personal-only account.)
 ```
 
 2. Generate per-instance tokens and write `~/agent-state/.env` (`chmod 600`) on `$VM`:
@@ -95,7 +97,7 @@ boxd machine exec "$VM" -- bash -lc '
 '
 ```
 
-Upload your family or solo config (edit `agent/config.example.json` first):
+*(Optional)* Upload your family or solo config (edit `agent/config.example.json` first). Skip uploading `config.json` if you want the 3-step In-Browser Onboarding Wizard (Step 5) to auto-open on first visit. Only upload `config.json` here if you (or your AI agent) are pre-configuring everything ahead of time:
 ```bash
 boxd machine cp ./my-config.json "$VM:agent-state/config.json"
 ```
@@ -122,13 +124,17 @@ Open the Guide Onboarding link (`https://api.<VM>.boxd.sh/?token=<GUARDIAN_TOKEN
 2. Pick one of the 6 philosophy presets (`constructionist`, `montessori`, `waldorf`, `socratic`, `feynman`, `mastery`) and test/choose a voice.
 3. Select 2–3 starter **Learning Streams** (plus optional custom streams and a first Nudge Seed) so Day 1 opens to an inviting Atlas with Living Plans and Frontier Sprouts.
 
+*(If `config.json` was already preloaded in Step 3, you can still open or re-run the wizard anytime via **Guide → Onboarding Wizard**.)*
+
 ---
 
 ## Step 6: Optional Custom Domains (e.g. `kukai.yourdomain.dev` + `play.yourdomain.dev`)
 
 Keep the Studio app and public shareable creations on **two separate origins** so learner-built JS can never touch Studio tokens:
-- Bind `kukai.yourdomain.dev` → port `8787` (`boxd machine domain add "$VM" kukai.yourdomain.dev --port 8787`)
-- Bind `play.yourdomain.dev` → port `8788` (`boxd machine domain add "$VM" play.yourdomain.dev --port 8788`)
+- Bind custom domains after setting DNS records:
+  - `boxd machine domain add kukai.yourdomain.dev --vm "$VM" --confirm`
+  - `boxd machine domain add play.yourdomain.dev --vm "$VM" --confirm`
+  - Route traffic through the machine's proxy setup (`boxd machine proxy set-port` / subdomain proxies for `8787` and `8788`).
 - Set `KUKAI_SHARE_URL=https://play.yourdomain.dev` (and in `~/agent-state/config.json`).
 
 ---
