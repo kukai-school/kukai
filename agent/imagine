@@ -17,7 +17,7 @@ for arg in "$@"; do
 done
 
 API_URL="${KUKAI_API_URL:-http://127.0.0.1:8787}"
-TOKEN="${KUKAI_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kukai turn)}"
+TOKEN="${KUKAI_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kūkai turn)}"
 
 payload=$(jq -cn --arg prompt "$prompt" --arg aspect "$aspect" --argjson transparent "$transparent" \
 	'{prompt:$prompt, aspect:$aspect, transparent:$transparent}')

@@ -1,7 +1,7 @@
 import { spawn } from "bun";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildSubprocessEnv } from "./runner.ts";
+import { buildSubprocessEnv, normalizeEffort } from "./runner.ts";
 
 export type ReflectInput = {
 	repoDir: string;
@@ -11,6 +11,7 @@ export type ReflectInput = {
 	apiPort: number;
 	shareUrl: string;
 	model: string;
+	effort?: string;
 	recentTurns: Array<{ t: string; sender: string; message: string; reply: string }>;
 };
 
@@ -41,7 +42,19 @@ export async function runReflectionPass(input: ReflectInput): Promise<{ ok: bool
 		shareUrl: input.shareUrl,
 	});
 
-	const proc = spawn(["agy", "-p", prompt, "--model", input.model, "--output-format", "text", "--dangerously-skip-permissions"], {
+	const effort = normalizeEffort(input.effort);
+	const args = [
+		"agy",
+		"-p",
+		prompt,
+		"--model",
+		input.model,
+		...(effort ? ["--effort", effort] : []),
+		"--output-format",
+		"text",
+		"--dangerously-skip-permissions",
+	];
+	const proc = spawn(args, {
 		cwd: input.repoDir,
 		env,
 		stdin: "ignore",

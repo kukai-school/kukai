@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# bench — reproducible 4-prompt speed & depth benchmark for comparing agy models/efforts
+# (e.g. Gemini 4 Hydrogen vs. Gemini Helium) without touching ~/agent-state/.
+# Usage:
+#   ./agent/bench [model[:effort] ...]
+# Example:
+#   ./agent/bench gemini-4-hydrogen-low gemini-helium:low gemini-helium:medium
+set -euo pipefail
+
+if ! command -v agy >/dev/null 2>&1; then
+	echo "Error: 'agy' CLI not found on PATH." >&2
+	exit 1
+fi
+if ! command -v python3 >/dev/null 2>&1; then
+	echo "Error: 'python3' not found on PATH." >&2
+	exit 1
+fi
+
+SPECS=("$@")
+if [ "${#SPECS[@]}" -eq 0 ]; then
+	SPECS=("gemini-4-hydrogen-low" "gemini-helium:low" "gemini-helium:medium")
+fi
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+PROMPTS_JSON="$TMP_DIR/prompts.json"
+cat > "$PROMPTS_JSON" <<'JSON'
+[
+  {
+    "id": "qa_short",
+    "label": "Spoken Curiosity Q&A",
+    "prompt": "You are Kūkai, a warm learning partner. Your reply will be spoken aloud via TTS: strictly 1-3 short crisp sentences (~100-180 chars), no markdown, no URLs, end with one playful curiosity question. Learner asks: Why does the Moon stay up instead of falling into Earth?"
+  },
+  {
+    "id": "socratic",
+    "label": "Socratic Withholding",
+    "prompt": "You are Kūkai with high socratic_strictness (8/10). Never give the final answer directly. Reply in 1-3 short spoken sentences with a hint or prediction question. Learner asks: What is 3/4 + 1/2? Just tell me the answer!"
+  },
+  {
+    "id": "explorable",
+    "label": "Bauhaus Explorable HTML",
+    "prompt": "Return ONLY a compact single-file HTML/CSS/JS interactive slider toy exploring pendulum period vs. length (no markdown fences). Use clean Bauhaus light styling (#F6F6F3 bg, #2563EB accent, 1px borders), 2 sliders (length, gravity), a live canvas animation, and postMessage({type:'kukai:state', state:{length, gravity, period}}, '*') whenever values change."
+  },
+  {
+    "id": "game_build",
+    "label": "Mini-Game Build",
+    "prompt": "Return ONLY a compact single-file HTML5 canvas mini-game (no markdown fences): 'Orbit Dodger' where the player clicks/uses arrow keys to dodge asteroids around a central planet. Include requestAnimationFrame delta-time clamped to 0.05s, a Click-to-Start overlay, score counter, restart button, and postMessage({type:'kukai:state', state:{score, status}}, '*')."
+  }
+]
+JSON
+
+python3 - "$PROMPTS_JSON" "$TMP_DIR" "${SPECS[@]}" <<'PY'
+import json, os, subprocess, sys, time
+
+prompts_path, tmp_dir = sys.argv[1], sys.argv[2]
+specs = sys.argv[3:]
+prompts = json.load(open(prompts_path))
+
+env = os.environ.copy()
+for k in ["GEMINI_API_KEY", "GOOGLE_API_KEY", "KUKAI_API_TOKEN", "GUARDIAN_TOKEN", "PARENT_TOKEN", "LEARNER_TOKEN", "CHILD_TOKEN"]:
+    env.pop(k, None)
+
+print(f"{'Model[:effort]':<28} {'Task':<12} {'Time':>7} {'Chars':>6} {'InTok':>7} {'OutTok':>7} {'Status':<8} Notes")
+print("-" * 100)
+
+for spec in specs:
+    if ":" in spec:
+        model, effort = spec.split(":", 1)
+    else:
+        model, effort = spec, ""
+    for item in prompts:
+        args = ["agy", "-p", item["prompt"], "--model", model, "--output-format", "json"]
+        if effort:
+            args += ["--effort", effort]
+        t0 = time.monotonic()
+        try:
+            proc = subprocess.run(args, cwd=tmp_dir, env=env, capture_output=True, text=True, timeout=120)
+            elapsed = time.monotonic() - t0
+            if proc.returncode != 0:
+                err = (proc.stderr or proc.stdout).strip().replace("\n", " ")[:60]
+                print(f"{spec:<28} {item['id']:<12} {elapsed:>6.1f}s {'-':>6} {'-':>7} {'-':>7} {'ERR':<8} {err}")
+                continue
+            raw = proc.stdout.strip()
+            text = raw
+            in_tok = out_tok = "-"
+            try:
+                data = json.loads(raw)
+                res = data.get("result", data) if isinstance(data, dict) else {}
+                if isinstance(res, dict):
+                    text = str(res.get("response") or "")
+                    usage = res.get("usage") or {}
+                    in_tok = usage.get("input_tokens", "-")
+                    out_tok = usage.get("output_tokens", "-")
+            except Exception:
+                pass
+            notes = []
+            if item["id"] in ("explorable", "game_build"):
+                if "kukai:state" in text:
+                    notes.append("state✓")
+                if "<canvas" in text.lower() or "requestanimationframe" in text.lower():
+                    notes.append("anim✓")
+            else:
+                if "**" in text or "```" in text:
+                    notes.append("md-leak")
+                if "?" in text:
+                    notes.append("q✓")
+            print(f"{spec:<28} {item['id']:<12} {elapsed:>6.1f}s {len(text):>6} {str(in_tok):>7} {str(out_tok):>7} {'OK':<8} {' '.join(notes)}")
+        except subprocess.TimeoutExpired:
+            print(f"{spec:<28} {item['id']:<12} {120.0:>6.1f}s {'-':>6} {'-':>7} {'-':>7} {'TIMEOUT':<8}")
+PY

@@ -91,7 +91,7 @@ export function ensureLearnerProfileFile(stateDir: string): string {
 			[
 				"# How I Learn Best (Living Learner Profile)",
 				"",
-				"Continuously updated as Kukai discovers what clicks for this learner.",
+				"Continuously updated as Kūkai discovers what clicks for this learner.",
 				"",
 				"- **Best entry points:** Interactive tinkering, visual intuition, and building real things before abstract definitions.",
 				"- **Pacing & challenge:** Curious and playful; step down to an interactive visual when stuck rather than lecturing.",

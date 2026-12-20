@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
+import { startOfLocalDayIso } from "./config.ts";
 
 export type TurnRecord = {
 	id: string;
@@ -164,12 +165,12 @@ export class KukaiDB {
 		}>;
 	}
 
-	/** Estimate active learner minutes today (sum of turn durations + ~45s reading/playing per turn, capped at 3m per turn gap). */
-	todayActiveMinutes(learnerId: string): number {
-		const dayPrefix = new Date().toISOString().slice(0, 10) + "%";
+	/** Estimate active learner minutes today in `timezone` (sum of turn durations + gaps <5m). */
+	todayActiveMinutes(learnerId: string, timezone?: string): number {
+		const sinceIso = startOfLocalDayIso(timezone);
 		const rows = this.db
-			.prepare("SELECT t, ms FROM turns WHERE sender = ? AND t LIKE ? ORDER BY rowid ASC")
-			.all(learnerId, dayPrefix) as Array<{ t: string; ms: number }>;
+			.prepare("SELECT t, ms FROM turns WHERE sender = ? AND t >= ? ORDER BY rowid ASC")
+			.all(learnerId, sinceIso) as Array<{ t: string; ms: number }>;
 		if (rows.length === 0) return 0;
 		let totalMs = 0;
 		for (let i = 0; i < rows.length; i++) {

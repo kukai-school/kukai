@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# kukai — simple CLI for managing a self-hosted Kukai instance on boxd.
-#   kukai update [--now]   pull latest upstream Kukai, verify build, reload with auto-rollback
+# kukai — simple CLI for managing a self-hosted Kūkai instance on boxd.
+#   kukai update [--now]   pull latest upstream Kūkai, verify build, reload with auto-rollback
 #   kukai status           show service status, current commit, and /health
 #   kukai logs             tail service logs
 set -euo pipefail
@@ -47,9 +47,9 @@ case "$CMD" in
 		cat <<'EOF'
 Usage: kukai <command>
 
-  kukai update [--now]   Pull latest Kukai and reload safely (auto-rolls back if unhealthy)
+  kukai update [--now]   Pull latest Kūkai and reload safely (auto-rolls back if unhealthy)
   kukai status           Show current commit, systemd state, and /health
-  kukai logs             Follow Kukai server logs
+  kukai logs             Follow Kūkai server logs
 EOF
 		;;
 esac

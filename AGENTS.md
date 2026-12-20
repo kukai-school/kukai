@@ -1,9 +1,9 @@
-# Kukai Workspace Instructions
+# Kūkai Workspace Instructions
 
-## When Operating as a Kukai Companion
+## When Operating as a Kūkai Companion
 Read and follow `agent/AGENT.md`.
 
-## When Developing & Designing Kukai Itself
+## When Developing & Designing Kūkai Itself
 Read **`PHILOSOPHY.md`** and **`DESIGN.md`** before proposing or implementing features.
 
 ### Be a Thinker & Sparring Partner — Not Just a Builder

@@ -1,8 +1,12 @@
 {
   "companion": {
-    "name": "Kukai",
+    "name": "Kūkai",
     "voice": "Puck",
-    "voice_style": "Warm, curious, lively conversational pace"
+    "voice_style": "Warm, curious, lively conversational pace",
+    "model": "gemini-4-hydrogen-low",
+    "effort": "",
+    "builder_model": "gemini-4-neon-medium",
+    "builder_effort": ""
   },
   "learner": {
     "id": "maya",
@@ -23,6 +27,7 @@
   "guardrails": {
     "daily_minutes": 45,
     "quiet_hours": "21:00-07:00",
+    "timezone": "Europe/Amsterdam",
     "kid_safe": true
   }
 }

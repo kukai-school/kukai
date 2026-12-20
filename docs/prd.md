@@ -1,8 +1,8 @@
-# Product Requirements Document (PRD): Kukai — AI Learning Partner & Creative Studio
+# Product Requirements Document (PRD): Kūkai — AI Learning Partner & Creative Studio
 
-> **Name:** **Kukai** (*KOO-kai* — `kukai.school` — named after the 9th-century polymath, artist, engineer, and educator who founded Japan's first school open to everyone)
+> **Name:** **Kūkai** (*KOO-kai* — `kukai.school` — named after the 9th-century polymath, artist, engineer, and educator who founded Japan's first school open to everyone)
 > **Status:** v1.1 — Finalized Plan (All-Ages Unified Learner + Guide Model & Learning Streams)
-> **Distribution & License:** Source-available for **personal, family & friends use** (non-commercial license, e.g. PolyForm Noncommercial 1.0.0 or Fair-Source/FSL) + **Hosted Kukai Cloud** (BYOK & All-In tiers). Opinionated **`boxd` + `agy`** v1 stack, **agent-deployable**.
+> **Distribution & License:** Source-available for **personal, family & friends use** (non-commercial license, e.g. PolyForm Noncommercial 1.0.0 or Fair-Source/FSL) + **Hosted Kūkai Cloud** (BYOK & All-In tiers). Opinionated **`boxd` + `agy`** v1 stack, **agent-deployable**.
 
 ---
 
@@ -17,8 +17,8 @@ With frontier multimodal/coding models (such as Gemini 4 Neon), the raw intellig
 4. **Follow curiosity across Learning Streams** through **Voice + Live Generative UI Canvas + Co-Building**, growing a persistent **Living Knowledge Graph** over months — and sharing & remixing creations with peers.
 
 ### Unified Role Model: `Learner` + Optional `Guide(s)`
-Instead of splitting the product into rigid "kids mode" vs. "adult mode," Kukai uses **one clean, unified role model**:
-- **Learner (any age):** Talks to Kukai, follows Learning Streams, builds Learning Artifacts, and owns their Living Knowledge Graph.
+Instead of splitting the product into rigid "kids mode" vs. "adult mode," Kūkai uses **one clean, unified role model**:
+- **Learner (any age):** Talks to Kūkai, follows Learning Streams, builds Learning Artifacts, and owns their Living Knowledge Graph.
 - **Guide(s) (0, 1, or more — optional):**
   - **`self` (Self-Guided / Solo):** The learner is their own admin — tunes their own `philosophy.yaml`, drops their own Nudge Seeds (*"I want to master Fourier transforms this month"*), receives their own weekly reflection digest, and can even self-enforce time/rhythm caps.
   - **`guardian` (Parent / Family):** Holds admin & guardrail authority (kid-safe boundaries, hard daily time/bedtime caps, sharing approvals, Peer Handshakes) plus Dinner-Table Digests and Nudge Seeds.
@@ -26,7 +26,7 @@ Instead of splitting the product into rigid "kids mode" vs. "adult mode," Kukai 
 
 **Go-To-Market Wedge vs. Platform:**
 - **Platform:** Built cleanly for **learners of all ages** (`learner` + optional `guides[]`).
-- **Primary GTM Wedge (v1):** **Curious kids (ages 7–12) & AI-native/technical parents** — an urgent, deeply underserved, high-willingness-to-pay wedge, with natural expansion as parents spin up Solo Kukai instances for themselves (or invite human mentors).
+- **Primary GTM Wedge (v1):** **Curious kids (ages 7–12) & AI-native/technical parents** — an urgent, deeply underserved, high-willingness-to-pay wedge, with natural expansion as parents spin up Solo Kūkai instances for themselves (or invite human mentors).
 
 ---
 
@@ -84,7 +84,7 @@ Instead of splitting the product into rigid "kids mode" vs. "adult mode," Kukai 
 #### Epic F1: Zero-Friction Play & Peer Pride
 - **F1.1 (Instant Playable Link):** As a friend who receives a link (e.g., `play.kukai.example/space-dodger/`), I can immediately play the game, run the simulation, or read the interactive story in any browser — **no login, no account, no app install**.
 - **F1.2 (Safe Lightweight Reaction / Guestbook — Optional):** As a friend, I can leave a safe, parent-moderated preset reaction (e.g., *"So cool!"*, *"Level 3 got me!"*, or a high score) so the creator feels real peer excitement without opening an unmoderated chat room.
-- **F1.3 (Respectful Parent Discovery):** At the bottom of a shared creation, a subtle, non-spammy footer (*"Built with Kukai — open-source AI learning studio"*) lets the friend's curious parent learn how to spin one up for their own kid.
+- **F1.3 (Respectful Parent Discovery):** At the bottom of a shared creation, a subtle, non-spammy footer (*"Built with Kūkai — open-source AI learning studio"*) lets the friend's curious parent learn how to spin one up for their own kid.
 
 ---
 
@@ -144,15 +144,15 @@ Chat transcripts are ephemeral; **Learning Artifacts** are tangible, durable thi
 
 ## 5. Learning Streams & The Living Knowledge Graph ("Curiosity Atlas")
 
-Instead of a static curriculum tree (which feels like school), a blank chat box (blank-page paralysis), or a giant unorganized graph (overwhelming), Kukai pairs **Learning Streams** (the inviting daily entry point) with one underlying **Living Knowledge Graph** (`knowledge_graph.json`).
+Instead of a static curriculum tree (which feels like school), a blank chat box (blank-page paralysis), or a giant unorganized graph (overwhelming), Kūkai pairs **Learning Streams** (the inviting daily entry point) with one underlying **Living Knowledge Graph** (`knowledge_graph.json`).
 
 ### A. Learning Streams, Living Plans & Preloaded Onboarding
-When a learner opens Kukai for the very first time (whether 10 or 40), they never face a blank page:
-1. **Preloaded First-Time Onboarding:** During setup, the guide (parent, mentor, or self) picks a **Philosophy Preset**, sets initial **How They Learn Best** hints (`learner_profile.md` — entry-point preference, pacing, metaphor anchors), and chooses **2–3 Starter Learning Streams**. Kukai immediately pre-seeds those streams with tailored Living Plans and 2–3 inviting greyed-out Frontier Sprouts so Day 1 feels alive and made just for them.
-2. **"Ask anything..." (Voice + Input Omnibar):** Pure spontaneous curiosity. Ask any random question — Kukai answers, builds a visual/simulation if helpful, and either links it to an existing stream or offers *"Start a new Learning Stream for this?"*.
+When a learner opens Kūkai for the very first time (whether 10 or 40), they never face a blank page:
+1. **Preloaded First-Time Onboarding:** During setup, the guide (parent, mentor, or self) picks a **Philosophy Preset**, sets initial **How They Learn Best** hints (`learner_profile.md` — entry-point preference, pacing, metaphor anchors), and chooses **2–3 Starter Learning Streams**. Kūkai immediately pre-seeds those streams with tailored Living Plans and 2–3 inviting greyed-out Frontier Sprouts so Day 1 feels alive and made just for them.
+2. **"Ask anything..." (Voice + Input Omnibar):** Pure spontaneous curiosity. Ask any random question — Kūkai answers, builds a visual/simulation if helpful, and either links it to an existing stream or offers *"Start a new Learning Stream for this?"*.
 3. **Active Learning Streams & Per-Stream Living Plans (3–5 living cards):** Each Stream (e.g., *Space Games*, *How Rockets Work*, *Dutch Stories* — or *Physics*, *Jazz Theory*, *Japanese*) is a **named, active constellation/subgraph** inside the Living Knowledge Graph paired with a compact **Living Plan** (shaped by `philosophy.yaml` + `learner_profile.md`):
    - **Tailored Entry Hook:** Never defaults to generic "textbook Chapter 1" — picks the entry doorway that clicks for *this* learner (e.g., for a tinkerer starting *Jazz Theory*: *"Open a 4-chord looper and swap one note to hear tension & release first"*).
-   - **Loose Pedagogical Arc & Metaphor Bridges:** 3–5 evolving milestones bridging from passions/mental models the learner already has, continuously revised by Kukai and the async reflection pass as the learner explores.
+   - **Loose Pedagogical Arc & Metaphor Bridges:** 3–5 evolving milestones bridging from passions/mental models the learner already has, continuously revised by Kūkai and the async reflection pass as the learner explores.
    - **Continue + 2–3 Greyed-Out Frontier Sprouts:** One tap to resume or unlock the next inviting branch.
    - **Living Learner Profile (`learner_profile.md`):** Starts with onboarding hunches and continuously self-discovers how the learner learns best from real session evidence.
 
@@ -236,10 +236,10 @@ Should the parent get a Telegram bot, an email digest, or their own app?
 
 ### How `boxd` Forking & Snapshots Fit In
 *(Note: `boxd` forks and snapshots are fenced to a single org — they do not cross accounts.)*
-- **Open-source self-hosters (other orgs):** Boot a fresh `boxd` VM (~2s) + run the Kukai setup script (~60–90s).
+- **Open-source self-hosters (other orgs):** Boot a fresh `boxd` VM (~2s) + run the Kūkai setup script (~60–90s).
 - **Multi-kid households (same org):** Set up once → `boxd snapshots save kukai-base` → spin up a sibling's isolated VM in ~2s.
 - **Dev & safe upgrades:** `boxd machine checkpoint save` or `boxd machine fork` to test changes against a live clone without risking the child's active companion.
-- **Optional Future Hosted Kukai (SaaS):** Run one `kukai-cloud` org with a golden snapshot (`kukai-v1`); every new family gets `boxd machine new <id> --from-snapshot kukai-v1 --isolated` with `auto-hibernate` in ~2s. *(See [hosted-economics.md](./hosted-economics.md) for full unit economics.)*
+- **Optional Future Hosted Kūkai (SaaS):** Run one `kukai-cloud` org with a golden snapshot (`kukai-v1`); every new family gets `boxd machine new <id> --from-snapshot kukai-v1 --isolated` with `auto-hibernate` in ~2s. *(See [hosted-economics.md](./hosted-economics.md) for full unit economics.)*
 
 ---
 
@@ -248,9 +248,9 @@ Should the parent get a Telegram bot, an email digest, or their own app?
 ### Source-Available License (Personal, Family & Friends)
 - **Code is public on GitHub** and free to inspect, self-host, modify, and share for **personal, family, and friends use** (non-commercial).
 - **Recommended License:** **PolyForm Noncommercial 1.0.0** (clean, short, explicitly allows personal/family/educational non-commercial use while reserving commercial hosting rights) or **Functional Source License (FSL)** (Fair Source — converts to Apache 2.0 after 2 years while protecting against immediate SaaS clones).
-- **Why this works:** Technical parents and homeschoolers get full freedom, privacy, and zero lock-in; we prevent third-party commercial SaaS wrappers from cloning and reselling Hosted Kukai.
+- **Why this works:** Technical parents and homeschoolers get full freedom, privacy, and zero lock-in; we prevent third-party commercial SaaS wrappers from cloning and reselling Hosted Kūkai.
 
-### Pricing Tiers (Self-Hosted + Hosted Kukai Cloud)
+### Pricing Tiers (Self-Hosted + Hosted Kūkai Cloud)
 
 | Tier | Price | Who It's For | What's Included | Est. COGS / Gross Margin |
 | :--- | :---: | :--- | :--- | :--- |
@@ -270,9 +270,9 @@ Should the parent get a Telegram bot, an email digest, or their own app?
 | :--- | :--- | :--- |
 | **Phase 0 (Core Engine)** | Voice + GenUI Canvas + `agy` + `~/public/` + SQLite FTS5 + Memory rollover. | Live and battle-tested daily. |
 | **Phase 1: Pedagogy, Atlas & Guide Studio** | `philosophy.yaml` (4 presets + dials), `learner_profile.md`, `knowledge_graph.json` (Learning Streams + Living Plans + Fog-of-War Frontier Sprouts), `nudge_seeds.md`, server-side rhythm/quiet-hours guardrails, Guide Studio UI, and async Reflection Digests. | Guides configure philosophy/profile/voice and drop nudge seeds; learners explore Learning Streams & Atlas daily. |
-| **Phase 2: Public Self-Hosted Release** | Clean `kukai-school/kukai` repo, `kukai.school` landing page with copy-paste agent deploy prompt, 1-command `boxd` + `agy` setup, and PolyForm Noncommercial license. | A technical parent (or their AI agent) deploys a fresh Kukai VM on `boxd` in <5 minutes. |
+| **Phase 2: Public Self-Hosted Release** | Clean `kukai-school/kukai` repo, `kukai.school` landing page with copy-paste agent deploy prompt, 1-command `boxd` + `agy` setup, and PolyForm Noncommercial license. | A technical parent (or their AI agent) deploys a fresh Kūkai VM on `boxd` in <5 minutes. |
 | **Phase 3: Workshop, Peers & Remixing** | "My Workshop" artifact gallery, Living Knowledge Graph interactive UI, safe share links with optional preset reactions, parent-approved Peer Handshake, and "Remix with my tutor" across instances. | Two kids on separate family instances play and remix each other's creations safely. |
-| **Phase 4: Hosted Kukai Cloud** | Launch `kukai.school` (BYOK $9/mo + Standard $35/mo + Maker $49/mo) backed by `boxd` golden snapshots (`--from-snapshot --isolated`), `auto-hibernate`, smart model routing (Hydrogen/Flash + Neon), and Stripe billing. | Non-technical parents sign up and hand an iPad/laptop QR code to their kid in under 2 minutes with healthy unit economics. |
+| **Phase 4: Hosted Kūkai Cloud** | Launch `kukai.school` (BYOK $9/mo + Standard $35/mo + Maker $49/mo) backed by `boxd` golden snapshots (`--from-snapshot --isolated`), `auto-hibernate`, smart model routing (Hydrogen/Flash + Neon), and Stripe billing. | Non-technical parents sign up and hand an iPad/laptop QR code to their kid in under 2 minutes with healthy unit economics. |
 
 ---
 
@@ -284,16 +284,16 @@ Should the parent get a Telegram bot, an email digest, or their own app?
 
 ---
 
-## 11. Naming Decision: **Kukai**
+## 11. Naming Decision: **Kūkai**
 
-### Why **Kukai** (*KOO-kai*)
+### Why **Kūkai** (*KOO-kai*)
 - **Historical & Pedagogical Lineage:** Named after **Kūkai** (空海, 774–835) — polymath, calligrapher, civil engineer, and educator who founded **Shugei Shuchi-in**, Japan's first school open to *every* child regardless of class or wealth, uniting arts, sciences, and practical craft.
 - **Product Alignment:**
   - *Open to every child* → open-source, self-hostable ethos.
   - *Polymath artist + engineer* → Voice + Live Generative UI + Co-Building studio.
   - *Pronunciation & Feel:* Crisp, warm, 2 syllables (*KOO-kai*), easy to say for kids and parents across English, Dutch, Russian, and global languages — never babyish, never corporate.
   - **Domain:** `kukai.school` (registered)
-  - **Tagline:** **Kukai** — *An open-source AI learning partner & creative studio for curious kids, guided by parents.*
+  - **Tagline:** **Kūkai** — *An open-source AI learning partner & creative studio for curious kids, guided by parents.*
 
 ### Runner-Up Candidates (Kept for Reference)
 - **Mythological / Historical:** *Anansi* (West African spider-keeper of stories & webs), *Griot* (West African oral storyteller-teacher), *Taliesin* (Celtic bard of *awen*), *Gargi* (Vedic Socratic sage), *Khidr* ("The Green One" wandering guide), *Oannes* (Mesopotamian daily-rhythm sage).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the Kukai server (agent/server.ts). Run by systemd.
+# Starts the Kūkai server (agent/server.ts). Run by systemd.
 source /etc/profile.d/boxd-env.sh 2>/dev/null || true
 STATE="${KUKAI_STATE_DIR:-$HOME/agent-state}"
 if [ -f "$STATE/.env" ]; then

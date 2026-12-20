@@ -1,4 +1,4 @@
-// Kukai HTTP + SSE server. Runs on a persistent boxd VM under Bun (systemd).
+// Kūkai HTTP + SSE server. Runs on a persistent boxd VM under Bun (systemd).
 //
 // Two listeners:
 // - API_PORT (8787, proxied as api.<vm>.boxd.sh): authenticated API, SSE live events, media, and Studio UI.
@@ -19,7 +19,16 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { extname, join, resolve } from "node:path";
-import { GEMINI_TTS_VOICES, loadConfig, primaryGuide, saveConfig } from "./config.ts";
+import {
+	GEMINI_TTS_VOICES,
+	type GuideRole,
+	isInQuietHours,
+	isValidQuietHours,
+	isValidTimezone,
+	loadConfig,
+	primaryGuide,
+	saveConfig,
+} from "./config.ts";
 import { KukaiDB } from "./db.ts";
 import { atomicWriteFileSync } from "./fs-utils.ts";
 import { GraphStore } from "./graph.ts";
@@ -38,7 +47,7 @@ import {
 } from "./philosophy.ts";
 import { compileSessionContext } from "./prompt.ts";
 import { readRecentDigests, runReflectionPass } from "./reflect.ts";
-import { runAgyTurn } from "./runner.ts";
+import { normalizeEffort, runAgyTurn } from "./runner.ts";
 
 const HOME = process.env.HOME!;
 const REPO = process.env.KUKAI_REPO ?? resolve(import.meta.dir, "..");
@@ -55,13 +64,11 @@ for (const d of [STATE, MEMORY_DIR, MEDIA_DIR, CANVAS_DIR, PUBLIC_DIR]) {
 }
 
 const CONFIG = loadConfig(STATE);
-const GUIDE = primaryGuide(CONFIG);
 const SHARE_URL = CONFIG.urls.share;
 const GUIDE_TOKEN = process.env.GUARDIAN_TOKEN ?? process.env.PARENT_TOKEN ?? process.env.KUKAI_API_TOKEN ?? "";
 const LEARNER_TOKEN = process.env.LEARNER_TOKEN ?? process.env.CHILD_TOKEN ?? "";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? "";
-const MAIN_MODEL = process.env.KUKAI_MODEL ?? "gemini-4-hydrogen-low";
-const REFLECT_MODEL = process.env.KUKAI_REFLECT_MODEL ?? MAIN_MODEL;
+const DEFAULT_MAIN_MODEL = CONFIG.companion.model || "gemini-4-hydrogen-low";
 const STT_MODEL = process.env.KUKAI_STT_MODEL ?? "gemini-3.8-flash";
 const TTS_MODEL = process.env.KUKAI_TTS_MODEL ?? "gemini-3.8-flash-tts";
 let currentVoice = CONFIG.companion.voice;
@@ -70,6 +77,22 @@ const IMAGE_MODEL = process.env.KUKAI_IMAGE_MODEL ?? "gemini-nano-banana-3";
 const MAX_CONTEXT = Number(process.env.KUKAI_MAX_CONTEXT ?? 120_000);
 const INTERNAL_TOKEN = randomBytes(24).toString("hex");
 const STARTED_AT = Date.now();
+
+const activeMainModel = () => CONFIG.companion.model || DEFAULT_MAIN_MODEL;
+const activeMainEffort = () => normalizeEffort(CONFIG.companion.effort);
+const activeBuilderModel = () => CONFIG.companion.builder_model || "gemini-4-neon-medium";
+const activeBuilderEffort = () => normalizeEffort(CONFIG.companion.builder_effort);
+const activeGuide = () => primaryGuide(CONFIG);
+
+function slugifyId(raw: string, fallback = "item"): string {
+	return (
+		raw
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-+|-+$/g, "")
+			.slice(0, 48) || fallback
+	);
+}
 
 ensurePhilosophyFile(STATE, REPO);
 ensureLearnerProfileFile(STATE);
@@ -196,17 +219,6 @@ function isInternalAuthorized(req: Request, ip: string): boolean {
 	return isLoopback && safeEqual(tok, INTERNAL_TOKEN);
 }
 
-function isInQuietHours(spec?: string, now = new Date()): boolean {
-	if (!spec) return false;
-	const m = spec.trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
-	if (!m) return false;
-	const start = Number(m[1]) * 60 + Number(m[2]);
-	const end = Number(m[3]) * 60 + Number(m[4]);
-	const cur = now.getHours() * 60 + now.getMinutes();
-	if (start === end) return false;
-	return start < end ? cur >= start && cur < end : cur >= start || cur < end;
-}
-
 const CORS_HEADERS: Record<string, string> = {
 	"access-control-allow-origin": "*",
 	"access-control-allow-headers": "authorization, content-type",
@@ -263,7 +275,8 @@ async function triggerReflection(reason: string): Promise<{ ok: boolean; digest:
 			internalToken: INTERNAL_TOKEN,
 			apiPort: API_PORT,
 			shareUrl: SHARE_URL,
-			model: REFLECT_MODEL,
+			model: process.env.KUKAI_REFLECT_MODEL ?? activeMainModel(),
+			effort: process.env.KUKAI_REFLECT_MODEL ? undefined : activeMainEffort(),
 			recentTurns: turns,
 		});
 		if (res.ok) turnsSinceReflect = 0;
@@ -339,7 +352,10 @@ async function drain() {
 			turnId: item.id,
 			promptText,
 			resumeId,
-			model: MAIN_MODEL,
+			model: activeMainModel(),
+			effort: activeMainEffort(),
+			builderModel: activeBuilderModel(),
+			builderEffort: activeBuilderEffort(),
 			cwd: REPO,
 			internalToken: INTERNAL_TOKEN,
 			apiPort: API_PORT,
@@ -436,7 +452,7 @@ async function drain() {
 				type: "error",
 				turn_id: item.id,
 				auth_error: true,
-				error: `Antigravity login expired on ${hostname()}. Ask ${GUIDE.name} to run: boxd manage integrations connect antigravity`,
+				error: `Antigravity login expired on ${hostname()}. Ask ${activeGuide().name} to run: boxd manage integrations connect antigravity`,
 			});
 		} else if (isErr) {
 			broadcast({ type: "error", turn_id: item.id, error: errMsg });
@@ -859,18 +875,25 @@ Bun.serve({
 			const phil = readPhilosophy(STATE, REPO);
 			return jsonRes({
 				role,
+				onboarded: Boolean(CONFIG.onboarded),
 				instance: {
 					companion: CONFIG.companion.name,
 					learner: { id: CONFIG.learner.id, name: CONFIG.learner.name },
 					guides: CONFIG.guides,
-					primary_guide: GUIDE,
+					primary_guide: activeGuide(),
 				},
 				philosophy: {
 					preset: phil.preset,
 					presets: listPresets(REPO),
 				},
+				guardrails: {
+					daily_minutes: CONFIG.guardrails.daily_minutes,
+					quiet_hours: CONFIG.guardrails.quiet_hours,
+					timezone: CONFIG.guardrails.timezone,
+				},
 				graph: graphStore.get(),
-				model: MAIN_MODEL,
+				model: activeMainModel(),
+				effort: activeMainEffort(),
 				busy,
 				queued: queue.length,
 				canvas: currentCanvas,
@@ -889,12 +912,15 @@ Bun.serve({
 			return jsonRes(graphStore.get());
 		}
 
-		// Guide-only endpoints (philosophy, nudge seeds, memory, digests, reflection)
+		// Guide-only endpoints (philosophy, nudge seeds, memory, digests, reflection, guardrails, model, onboarding)
 		if (url.pathname === "/api/guide/state" && req.method === "GET") {
 			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
 			const phil = readPhilosophy(STATE, REPO);
 			const memoryPath = join(MEMORY_DIR, "MEMORY.md");
 			return jsonRes({
+				onboarded: Boolean(CONFIG.onboarded),
+				config: CONFIG,
+				learner_token: LEARNER_TOKEN,
 				philosophy: phil,
 				presets: listPresets(REPO),
 				learner_profile: readLearnerProfile(STATE),
@@ -902,13 +928,228 @@ Bun.serve({
 				memory: existsSync(memoryPath) ? readFileSync(memoryPath, "utf8") : "",
 				digests: readRecentDigests(STATE),
 				guardrails: CONFIG.guardrails,
-				today_minutes: db.todayActiveMinutes(CONFIG.learner.id),
+				today_minutes: db.todayActiveMinutes(CONFIG.learner.id, CONFIG.guardrails.timezone),
+				models: {
+					model: activeMainModel(),
+					effort: activeMainEffort(),
+					builder_model: activeBuilderModel(),
+					builder_effort: activeBuilderEffort(),
+				},
 				voice: {
 					current: currentVoice,
 					style: currentVoiceStyle,
 					model: TTS_MODEL,
 					available: GEMINI_TTS_VOICES,
 				},
+			});
+		}
+
+		if (url.pathname === "/api/guide/guardrails" && req.method === "POST") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			if (body?.daily_minutes !== undefined) {
+				const dm = body.daily_minutes === null || body.daily_minutes === "" ? 0 : Number(body.daily_minutes);
+				if (!Number.isFinite(dm) || dm < 0) return jsonRes({ error: "invalid daily_minutes" }, 400);
+				CONFIG.guardrails.daily_minutes = dm > 0 ? Math.round(dm) : undefined;
+			}
+			if (body?.quiet_hours !== undefined) {
+				const qh = String(body.quiet_hours ?? "").trim();
+				if (qh && !isValidQuietHours(qh)) {
+					return jsonRes({ error: "quiet_hours must be valid HH:MM-HH:MM with distinct start and end" }, 400);
+				}
+				CONFIG.guardrails.quiet_hours = qh || undefined;
+			}
+			if (body?.timezone !== undefined) {
+				const tz = String(body.timezone ?? "").trim();
+				if (!isValidTimezone(tz)) return jsonRes({ error: `Invalid timezone: ${tz}` }, 400);
+				CONFIG.guardrails.timezone = tz;
+			}
+			if (typeof body?.kid_safe === "boolean") {
+				CONFIG.guardrails.kid_safe = body.kid_safe;
+			}
+			saveConfig(STATE, CONFIG);
+			contextDirty = true;
+			log({ kind: "guardrails_update", guardrails: CONFIG.guardrails });
+			return jsonRes({
+				ok: true,
+				guardrails: CONFIG.guardrails,
+				today_minutes: db.todayActiveMinutes(CONFIG.learner.id, CONFIG.guardrails.timezone),
+			});
+		}
+
+		if (url.pathname === "/api/guide/model" && req.method === "POST") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			if (typeof body?.model === "string" && body.model.trim()) {
+				CONFIG.companion.model = body.model.trim();
+			}
+			if (body?.effort !== undefined) {
+				CONFIG.companion.effort = normalizeEffort(String(body.effort ?? ""));
+			}
+			if (typeof body?.builder_model === "string" && body.builder_model.trim()) {
+				CONFIG.companion.builder_model = body.builder_model.trim();
+			}
+			if (body?.builder_effort !== undefined) {
+				CONFIG.companion.builder_effort = normalizeEffort(String(body.builder_effort ?? ""));
+			}
+			saveConfig(STATE, CONFIG);
+			log({
+				kind: "model_update",
+				model: activeMainModel(),
+				effort: activeMainEffort(),
+				builder_model: activeBuilderModel(),
+				builder_effort: activeBuilderEffort(),
+			});
+			return jsonRes({
+				ok: true,
+				models: {
+					model: activeMainModel(),
+					effort: activeMainEffort(),
+					builder_model: activeBuilderModel(),
+					builder_effort: activeBuilderEffort(),
+				},
+			});
+		}
+
+		if (url.pathname === "/api/guide/stream/delete" && req.method === "POST") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			const id = String(body?.id ?? "").trim();
+			if (!id) return jsonRes({ error: "missing stream id" }, 400);
+			const removed = graphStore.removeStream(id);
+			if (!removed) return jsonRes({ error: "stream not found" }, 404);
+			log({ kind: "graph_stream_delete", stream: id });
+			broadcast({ type: "graph", graph: graphStore.get() });
+			return jsonRes({ ok: true, graph: graphStore.get() });
+		}
+
+		if (url.pathname === "/api/guide/onboard" && req.method === "POST") {
+			if (role !== "guide") return jsonRes({ error: "forbidden" }, 403);
+			const body = (await req.json().catch(() => null)) as any;
+			if (!body || typeof body !== "object") return jsonRes({ error: "bad payload" }, 400);
+
+			const companionName = String(body.companion_name ?? CONFIG.companion.name).trim() || "Kūkai";
+			const learnerName = String(body.learner_name ?? CONFIG.learner.name).trim() || "Explorer";
+			const learnerId = slugifyId(body.learner_id || learnerName, "learner");
+			const rawAge = body.learner_age === "" || body.learner_age == null ? undefined : Number(body.learner_age);
+			const age = typeof rawAge === "number" && Number.isFinite(rawAge) && rawAge > 0 ? Math.round(rawAge) : undefined;
+			const languages = Array.isArray(body.languages)
+				? body.languages.map((s: unknown) => String(s).trim()).filter(Boolean)
+				: String(body.languages ?? "")
+						.split(",")
+						.map((s) => s.trim())
+						.filter(Boolean);
+
+			const guideName = String(body.guide_name ?? activeGuide().name).trim() || "Guide";
+			const rawRole = String(body.guide_role ?? activeGuide().role);
+			const guideRole: GuideRole = rawRole === "self" || rawRole === "mentor" ? rawRole : "guardian";
+			const guideId = slugifyId(guideName, "guide");
+
+			const tz = String(body.timezone ?? CONFIG.guardrails.timezone ?? "UTC").trim();
+			if (!isValidTimezone(tz)) return jsonRes({ error: `Invalid timezone: ${tz}` }, 400);
+			const dm = body.daily_minutes === "" || body.daily_minutes == null ? 0 : Number(body.daily_minutes);
+			if (!Number.isFinite(dm) || dm < 0) return jsonRes({ error: "invalid daily_minutes" }, 400);
+			const quietHours = String(body.quiet_hours ?? "").trim();
+			if (quietHours && !isValidQuietHours(quietHours)) {
+				return jsonRes({ error: "quiet_hours must be valid HH:MM-HH:MM with distinct start and end" }, 400);
+			}
+			const kidSafe = typeof body.kid_safe === "boolean" ? body.kid_safe : typeof age === "number" ? age < 16 : true;
+
+			const presetId = typeof body.preset === "string" ? body.preset.trim() : "";
+			if (presetId && !listPresets(REPO).some((p) => p.id === presetId)) {
+				return jsonRes({ error: `Unknown preset: ${presetId}` }, 400);
+			}
+
+			if (typeof body.voice === "string" && body.voice.trim()) {
+				const v = body.voice.trim();
+				if (!(GEMINI_TTS_VOICES as readonly string[]).includes(v)) {
+					return jsonRes({ error: `Unknown Gemini TTS voice: ${v}` }, 400);
+				}
+				currentVoice = v;
+				CONFIG.companion.voice = v;
+			}
+			if (typeof body.voice_style === "string") {
+				currentVoiceStyle = body.voice_style.trim().slice(0, 240);
+				CONFIG.companion.voice_style = currentVoiceStyle;
+			}
+
+			CONFIG.companion.name = companionName;
+			CONFIG.learner = {
+				id: learnerId,
+				name: learnerName,
+				age,
+				languages: languages.length > 0 ? languages : ["English"],
+			};
+			CONFIG.guides = [{ id: guideId, name: guideName, role: guideRole }];
+			CONFIG.guardrails = {
+				daily_minutes: dm > 0 ? Math.round(dm) : undefined,
+				quiet_hours: quietHours || undefined,
+				timezone: tz,
+				kid_safe: kidSafe,
+			};
+			CONFIG.onboarded = true;
+			saveConfig(STATE, CONFIG);
+			ttsCache.clear();
+
+			if (presetId) {
+				applyPreset(STATE, REPO, presetId);
+			}
+
+			if (typeof body.learner_profile === "string" && body.learner_profile.trim()) {
+				writeLearnerProfile(STATE, body.learner_profile.trim());
+			}
+
+			const memoryPath = join(MEMORY_DIR, "MEMORY.md");
+			const existingMemory = existsSync(memoryPath) ? readFileSync(memoryPath, "utf8") : "";
+			if (!existingMemory || existingMemory.length < 350) {
+				const agePart = age ? ` (${age} years old)` : "";
+				atomicWriteFileSync(
+					memoryPath,
+					`# ${CONFIG.learner.name}'s Memory\n\n- Name: ${CONFIG.learner.name}${agePart}\n- Languages: ${CONFIG.learner.languages.join(", ")}\n`,
+				);
+			}
+
+			if (Array.isArray(body.starter_streams)) {
+				for (const s of body.starter_streams) {
+					const title = String(s?.title ?? "").trim();
+					if (!title) continue;
+					const emoji = String(s?.emoji ?? "✨").trim() || "✨";
+					const plan = typeof s?.plan === "string" && s.plan.trim() ? s.plan.trim() : undefined;
+					const stream = graphStore.upsertStream({
+						id: typeof s?.id === "string" && s.id.trim() ? s.id.trim() : title,
+						title,
+						emoji,
+						plan,
+					});
+					const sprouts = Array.isArray(s?.sprouts) ? s.sprouts : [];
+					for (const sp of sprouts) {
+						const spTitle = String(sp ?? "").trim();
+						if (!spTitle) continue;
+						graphStore.sproutNode({
+							stream_id: stream.id,
+							title: spTitle,
+						});
+					}
+				}
+			}
+
+			if (typeof body.nudge_seed === "string" && body.nudge_seed.trim()) {
+				appendNudgeSeed(STATE, body.nudge_seed.trim(), undefined, guideName);
+			}
+
+			session.conversation_id = null;
+			session.turns = 0;
+			session.last_context_tokens = 0;
+			saveSession();
+			contextDirty = false;
+
+			log({ kind: "onboard_complete", learner: learnerId, companion: companionName, preset: body.preset ?? null });
+			broadcast({ type: "graph", graph: graphStore.get() });
+			return jsonRes({
+				ok: true,
+				onboarded: true,
+				config: CONFIG,
+				graph: graphStore.get(),
 			});
 		}
 
@@ -956,9 +1197,9 @@ Bun.serve({
 			const seed = String(body?.seed ?? "").trim();
 			if (!seed) return jsonRes({ error: "empty seed" }, 400);
 			const stream = typeof body?.stream === "string" && body.stream.trim() ? body.stream.trim() : undefined;
-			const updated = appendNudgeSeed(STATE, seed, stream, GUIDE.name);
+			const updated = appendNudgeSeed(STATE, seed, stream, activeGuide().name);
 			contextDirty = true;
-			log({ kind: "nudge_seed", seed, stream: stream ?? null, by: GUIDE.id });
+			log({ kind: "nudge_seed", seed, stream: stream ?? null, by: activeGuide().id });
 			return jsonRes({ ok: true, nudge_seeds: updated });
 		}
 
@@ -1038,7 +1279,7 @@ Bun.serve({
 		}
 
 		if (url.pathname === "/api/chat" && req.method === "POST") {
-			if (role === "learner" && isInQuietHours(CONFIG.guardrails.quiet_hours)) {
+			if (role === "learner" && isInQuietHours(CONFIG.guardrails.quiet_hours, CONFIG.guardrails.timezone)) {
 				return jsonRes(
 					{
 						error: `${CONFIG.companion.name} is resting during quiet hours (${CONFIG.guardrails.quiet_hours}). Let's pick up again tomorrow!`,
@@ -1051,7 +1292,7 @@ Bun.serve({
 				role === "learner" &&
 				typeof CONFIG.guardrails.daily_minutes === "number" &&
 				CONFIG.guardrails.daily_minutes > 0 &&
-				db.todayActiveMinutes(CONFIG.learner.id) >= CONFIG.guardrails.daily_minutes
+				db.todayActiveMinutes(CONFIG.learner.id, CONFIG.guardrails.timezone) >= CONFIG.guardrails.daily_minutes
 			) {
 				return jsonRes(
 					{
@@ -1068,7 +1309,7 @@ Bun.serve({
 			const matchedGuide = CONFIG.guides.find((g) => g.id === requestedSender);
 			const sender =
 				role === "guide" && (requestedSender === "guide" || requestedSender === "parent" || matchedGuide)
-					? (matchedGuide?.id ?? GUIDE.id)
+					? (matchedGuide?.id ?? activeGuide().id)
 					: CONFIG.learner.id;
 			const stream = typeof body?.stream === "string" && body.stream.trim() ? body.stream.trim() : undefined;
 			const canvas_state =

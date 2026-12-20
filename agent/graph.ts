@@ -220,4 +220,20 @@ export class GraphStore {
 		this.save();
 		return node;
 	}
+
+	removeStream(streamId: string): boolean {
+		const id = slugify(streamId);
+		const before = this.graph.streams.length;
+		this.graph.streams = this.graph.streams.filter((s) => s.id !== id);
+		if (this.graph.streams.length === before) return false;
+		const removedNodeIds = new Set(
+			this.graph.nodes.filter((n) => n.stream_id === id).map((n) => n.id),
+		);
+		this.graph.nodes = this.graph.nodes.filter((n) => n.stream_id !== id);
+		this.graph.edges = this.graph.edges.filter(
+			(e) => !removedNodeIds.has(e.from) && !removedNodeIds.has(e.to),
+		);
+		this.save();
+		return true;
+	}
 }

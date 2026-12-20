@@ -1,10 +1,15 @@
 import { spawn, type Subprocess } from "bun";
 
+const VALID_EFFORTS = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
+
 export type RunnerTurnInput = {
 	turnId: string;
 	promptText: string;
 	resumeId: string | null;
 	model: string;
+	effort?: string;
+	builderModel?: string;
+	builderEffort?: string;
 	cwd: string;
 	internalToken: string;
 	apiPort: number;
@@ -23,11 +28,18 @@ export type RunnerTurnResult = {
 	stepTypes: string[];
 };
 
+export function normalizeEffort(effort?: string): string {
+	const clean = (effort ?? "").trim().toLowerCase();
+	return VALID_EFFORTS.has(clean) ? clean : "";
+}
+
 export function buildSubprocessEnv(opts: {
 	internalToken: string;
 	apiPort: number;
 	shareUrl: string;
 	turnId?: string;
+	builderModel?: string;
+	builderEffort?: string;
 }): Record<string, string | undefined> {
 	const env: Record<string, string | undefined> = {
 		...process.env,
@@ -35,6 +47,8 @@ export function buildSubprocessEnv(opts: {
 		KUKAI_API_URL: `http://127.0.0.1:${opts.apiPort}`,
 		KUKAI_SHARE_URL: opts.shareUrl,
 		...(opts.turnId ? { KUKAI_TURN_ID: opts.turnId } : {}),
+		...(opts.builderModel ? { KUKAI_BUILDER_MODEL: opts.builderModel } : {}),
+		...(normalizeEffort(opts.builderEffort) ? { KUKAI_BUILDER_EFFORT: normalizeEffort(opts.builderEffort) } : {}),
 	};
 
 	// Never leak user-facing auth tokens or GEMINI_API_KEY into the agy subprocess
@@ -49,12 +63,14 @@ export function buildSubprocessEnv(opts: {
 }
 
 export async function runAgyTurn(input: RunnerTurnInput): Promise<RunnerTurnResult> {
+	const effort = normalizeEffort(input.effort);
 	const args = [
 		"agy",
 		"-p",
 		input.promptText,
 		"--model",
 		input.model,
+		...(effort ? ["--effort", effort] : []),
 		"--output-format",
 		"stream-json",
 		"--dangerously-skip-permissions",
@@ -66,6 +82,8 @@ export async function runAgyTurn(input: RunnerTurnInput): Promise<RunnerTurnResu
 		apiPort: input.apiPort,
 		shareUrl: input.shareUrl,
 		turnId: input.turnId,
+		builderModel: input.builderModel,
+		builderEffort: input.builderEffort,
 	});
 
 	const proc = spawn(args, { cwd: input.cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });

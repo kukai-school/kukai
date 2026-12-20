@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# provision — one-command provisioning for a fresh self-hosted Kūkai instance on boxd.
+# Usage:
+#   ./agent/provision <vm-name> [--vcpu 2] [--memory 8G] [--repo <git-url>] [--rotate-tokens] [--auto-hibernate 900]
+set -euo pipefail
+
+if [ $# -lt 1 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+	cat <<'EOF'
+Usage: ./agent/provision <vm-name> [options]
+
+Options:
+  --vcpu <n>               vCPU count: 1, 2, 4, or 8 (default: 2)
+  --memory <size>          Memory size: 4G, 8G, 16G, or 32G (default: 8G)
+  --auto-hibernate <sec>   Idle seconds before auto-hibernate (default: 900)
+  --repo <git-url>         Kūkai git repository URL (default: https://github.com/kukai-school/kukai.git)
+  --rotate-tokens          Overwrite existing GUARDIAN_TOKEN / LEARNER_TOKEN in ~/agent-state/.env
+EOF
+	exit 0
+fi
+
+VM="$1"
+shift
+
+VCPU="2"
+MEMORY="8G"
+AUTO_HIBERNATE="900"
+REPO_URL="https://github.com/kukai-school/kukai.git"
+ROTATE_TOKENS=false
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--vcpu) VCPU="$2"; shift 2 ;;
+		--memory) MEMORY="$2"; shift 2 ;;
+		--auto-hibernate) AUTO_HIBERNATE="$2"; shift 2 ;;
+		--repo) REPO_URL="$2"; shift 2 ;;
+		--rotate-tokens) ROTATE_TOKENS=true; shift ;;
+		*) echo "Unknown option: $1" >&2; exit 1 ;;
+	esac
+done
+
+command -v boxd >/dev/null 2>&1 || { echo "Error: boxd CLI not found. Install it from https://boxd.sh first." >&2; exit 1; }
+command -v openssl >/dev/null 2>&1 || { echo "Error: openssl not found." >&2; exit 1; }
+
+echo "== Checking boxd machine: $VM"
+if boxd machine get "$VM" >/dev/null 2>&1; then
+	echo "Machine '$VM' already exists — reusing it."
+else
+	echo "Creating '$VM' (--vcpu $VCPU --memory $MEMORY --auto-hibernate-timeout $AUTO_HIBERNATE)..."
+	boxd machine new "$VM" --vcpu "$VCPU" --memory "$MEMORY" --auto-hibernate-timeout "$AUTO_HIBERNATE"
+fi
+
+echo "== Ensuring isolated HTTPS proxies (api:8787, share:8788)"
+boxd machine proxy add api --vm "$VM" --port 8787 2>/dev/null || echo "Proxy 'api' already configured (or check 'boxd machine proxy list')."
+boxd machine proxy add share --vm "$VM" --port 8788 2>/dev/null || echo "Proxy 'share' already configured (or check 'boxd machine proxy list')."
+
+API_URL="https://api.${VM}.boxd.sh"
+SHARE_URL="https://share.${VM}.boxd.sh"
+
+echo "== Checking GEMINI_API_KEY secret"
+if ! boxd env list 2>/dev/null | grep -q "GEMINI_API_KEY"; then
+	echo "NOTE: GEMINI_API_KEY is not set in 'boxd env'."
+	echo "      Voice STT/TTS and image generation need it:"
+	echo "      boxd env set GEMINI_API_KEY --secret --domains generativelanguage.googleapis.com"
+	echo "      # add --scope private if in a team org"
+fi
+
+echo "== Configuring per-instance ~/agent-state/.env"
+EXISTING_ENV="$(boxd machine exec "$VM" -- bash -lc 'test -f ~/agent-state/.env && cat ~/agent-state/.env || true' 2>/dev/null || true)"
+GUARDIAN_TOKEN=""
+LEARNER_TOKEN=""
+
+if [ -n "$EXISTING_ENV" ] && [ "$ROTATE_TOKENS" = false ]; then
+	echo "Keeping existing ~/agent-state/.env (pass --rotate-tokens to regenerate)."
+	GUARDIAN_TOKEN="$(printf '%s\n' "$EXISTING_ENV" | awk -F= '/^GUARDIAN_TOKEN=/{print $2}' | tail -1)"
+	LEARNER_TOKEN="$(printf '%s\n' "$EXISTING_ENV" | awk -F= '/^LEARNER_TOKEN=/{print $2}' | tail -1)"
+else
+	GUARDIAN_TOKEN="$(openssl rand -hex 24)"
+	LEARNER_TOKEN="$(openssl rand -hex 24)"
+	tmp_env="$(mktemp)"
+	trap 'rm -f "$tmp_env"' EXIT
+	chmod 600 "$tmp_env"
+	cat > "$tmp_env" <<EOF
+GUARDIAN_TOKEN=${GUARDIAN_TOKEN}
+LEARNER_TOKEN=${LEARNER_TOKEN}
+KUKAI_SHARE_URL=${SHARE_URL}
+EOF
+	boxd machine exec "$VM" -- bash -lc 'mkdir -p ~/agent-state && chmod 700 ~/agent-state'
+	boxd env push "$VM" --file "$tmp_env" --dest ~/agent-state/.env --mode 600 2>/dev/null || {
+		boxd machine cp --mode 600 "$tmp_env" "$VM:agent-state/.env"
+	}
+fi
+
+echo "== Cloning/updating Kūkai repo on $VM"
+boxd machine exec "$VM" -- bash -lc "
+	mkdir -p ~/agent-state/memory ~/agent-state/streams ~/public
+	if [ -d ~/kukai/.git ]; then
+		git -C ~/kukai pull --ff-only
+	else
+		git clone '$REPO_URL' ~/kukai
+	fi
+"
+
+echo "== Running setup.sh"
+boxd machine exec "$VM" -- bash -lc '~/kukai/agent/setup.sh'
+
+echo "== Verifying /health"
+curl -fsS --max-time 10 "${API_URL}/health" && echo || echo "Warning: ${API_URL}/health did not respond yet (certificate may still be provisioning)."
+
+cat <<EOF
+
+====================================================================
+Kūkai instance '$VM' is ready!
+
+1. Guide Onboarding Wizard (open this FIRST to set up learner,
+   philosophy, voice, and Day-1 Learning Streams):
+   ${API_URL}/?token=${GUARDIAN_TOKEN}
+
+2. Learner Setup Link (open once on the learner's device — logs in
+   automatically and strips the token from the URL):
+   ${API_URL}/?token=${LEARNER_TOKEN}
+
+3. Omarchy / Linux Webapp Install (run on the learner's notebook):
+   omarchy-webapp-install "Kūkai" "${API_URL}/?token=${LEARNER_TOKEN}" "${API_URL}/logo.svg"
+
+Save both tokens in your password manager.
+====================================================================
+EOF

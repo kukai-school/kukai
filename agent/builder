@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# builder "<detailed task>" — delegate complex coding/game/simulation builds to Gemini 4 Neon (Medium).
-# Always uses Neon (never Carbon), strips GEMINI_API_KEY so it stays on the Antigravity subscription.
+# builder "<detailed task>" — delegate complex coding/game/simulation builds to the configured builder model.
+# Defaults to Gemini 4 Neon (Medium), strips GEMINI_API_KEY so it stays on the Antigravity subscription.
 set -euo pipefail
 
 task="${1:?usage: builder \"<detailed build specification and target file paths>\"}"
 model="${KUKAI_BUILDER_MODEL:-gemini-4-neon-medium}"
+effort="${KUKAI_BUILDER_EFFORT:-}"
+
+args=(-p "$task" --model "$model" --output-format text --dangerously-skip-permissions)
+if [ -n "$effort" ]; then
+	args+=(--effort "$effort")
+fi
 
 env -u GEMINI_API_KEY -u GOOGLE_API_KEY \
 	-u KUKAI_API_TOKEN -u GUARDIAN_TOKEN -u PARENT_TOKEN -u LEARNER_TOKEN -u CHILD_TOKEN \
-	agy -p "$task" --model "$model" --output-format text --dangerously-skip-permissions
+	agy "${args[@]}"

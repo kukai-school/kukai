@@ -1,6 +1,6 @@
-# Hosted Kukai: Unit Economics & Cost Estimates
+# Hosted Kūkai: Unit Economics & Cost Estimates
 
-> **Purpose:** Estimate realistic per-child monthly COGS (both **non-AI infrastructure** on `boxd` and **AI tokens + voice + images**) if we ever offer a hosted SaaS version of Kukai for non-technical parents (where we pay API usage rather than relying on the parent's personal subscriptions/BYOK).
+> **Purpose:** Estimate realistic per-child monthly COGS (both **non-AI infrastructure** on `boxd` and **AI tokens + voice + images**) if we ever offer a hosted SaaS version of Kūkai for non-technical parents (where we pay API usage rather than relying on the parent's personal subscriptions/BYOK).
 
 ---
 
@@ -22,7 +22,7 @@
 - **Auto-Hibernate:** Cold-sleeps when idle (CPU + RAM = $0), auto-wakes on HTTPS request.
 
 ### AI Models (Google Gemini API Standard Paid Tier)
-| Model | Input / 1M tokens | Output / 1M tokens *(incl. thinking)* | Role in Hosted Kukai |
+| Model | Input / 1M tokens | Output / 1M tokens *(incl. thinking)* | Role in Hosted Kūkai |
 | :--- | :---: | :---: | :--- |
 | **Gemini 4 Neon** | $3.00 | $15.00 | Complex co-building, interactive HTML/JS simulations & games |
 | **Gemini 4 Hydrogen** | $1.50 | $7.50 | Everyday Socratic conversation, simple widgets, memory |
@@ -44,7 +44,7 @@
 | Total turns / mo | ~150 | ~350 | ~750 |
 | Co-building / GenUI builds | ~10 | ~30 | ~70 |
 | Generated images / sprites | ~15 | ~30 | ~60 |
-| Kid speaking (STT) / Kukai speaking (TTS) | 75m / 100m | 150m / 200m | 300m / 400m |
+| Kid speaking (STT) / Kūkai speaking (TTS) | 75m / 100m | 150m / 200m | 300m / 400m |
 | Est. LLM Tokens (Input / Output) | ~9M / 0.35M | ~20M / 0.75M | ~45M / 1.6M |
 
 *(Token estimates account for realistic multi-step agent tool loops and growing conversation context up to rollover.)*

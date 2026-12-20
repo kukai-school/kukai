@@ -1,10 +1,37 @@
-# Deploying Kukai (`boxd` + `agy`)
+# Deploying Kūkai (`boxd` + `agy`)
 
-This guide is written so either a **human** or an **AI coding agent** (Antigravity, Claude Code, Codex, Cursor) can spin up a fresh, private Kukai instance in ~3 minutes.
+This guide is written so either a **human** or an **AI coding agent** (Antigravity, Claude Code, Codex, Cursor) can spin up a fresh, private Kūkai instance in ~3 minutes.
 
 ---
 
-## Prerequisites
+## Quick Path: One-Command Provisioning (`agent/provision`)
+
+Once `boxd` is logged in, Antigravity is connected (`boxd manage integrations connect antigravity`), and `GEMINI_API_KEY` is set in `boxd env`, spin up a complete instance from your laptop in one command:
+
+```bash
+./agent/provision kukai-maya
+```
+
+It creates the VM, binds isolated `api` (`8787`) and `share` (`8788`) HTTPS proxies, writes per-instance tokens into `chmod 600 ~/agent-state/.env`, runs `setup.sh`, checks `/health`, and prints:
+- The **Guide Onboarding URL** (`https://api.<vm>.boxd.sh/?token=<GUARDIAN_TOKEN>`) — opens the built-in 3-step setup wizard (learner, timezone/quiet hours, philosophy, voice test, and Day-1 starter Learning Streams).
+- The **Learner Setup URL** (`https://api.<vm>.boxd.sh/?token=<LEARNER_TOKEN>`) — open once on the learner's device; it saves the token automatically and strips it from the URL.
+- The ready-to-run **`omarchy-webapp-install`** command for Linux / Omarchy notebooks.
+
+### Testing Models (`agent/bench`)
+
+Compare speed, token usage, and quality across `agy` models and effort levels (for example Gemini 4 Hydrogen vs. Gemini Helium) without touching `~/agent-state/`:
+
+```bash
+./agent/bench gemini-4-hydrogen-low gemini-helium:low gemini-helium:medium
+```
+
+You can also switch the live **Main Model / Effort** and **Builder Model / Effort** anytime inside **Guide Studio**.
+
+---
+
+## Manual Step-by-Step Setup (~3 minutes)
+
+### Prerequisites
 1. [`boxd`](https://boxd.sh) CLI installed and logged in (`boxd auth login`).
 2. Antigravity connected in your `boxd` org (`boxd manage integrations connect antigravity`).
 3. A **Gemini API key** (used only for Voice STT/TTS and Nano Banana 3 image generation; `agy` stays on your Antigravity subscription).
@@ -18,8 +45,8 @@ Pick a machine name (e.g. `kukai-maya` or `kukai-me`):
 ```bash
 VM=kukai-maya
 boxd machine new "$VM" --vcpu 2 --memory 8G --auto-hibernate-timeout=900
-boxd machine proxy "$VM" api 8787
-boxd machine proxy "$VM" share 8788
+boxd machine proxy add api --vm "$VM" --port 8787
+boxd machine proxy add share --vm "$VM" --port 8788
 ```
 
 This gives you two isolated automatic-HTTPS origins:
@@ -34,7 +61,8 @@ This gives you two isolated automatic-HTTPS origins:
 
 1. Set `GEMINI_API_KEY` once for your `boxd` account (skip if already set):
 ```bash
-boxd env set GEMINI_API_KEY --secret --scope private <<< "<YOUR_GEMINI_API_KEY>"
+boxd env set GEMINI_API_KEY --secret --domains generativelanguage.googleapis.com
+# (prompts securely for the key; add --scope private if using a shared team org)
 ```
 
 2. Generate per-instance tokens and write `~/agent-state/.env` (`chmod 600`) on `$VM`:
@@ -58,7 +86,7 @@ EOF
 
 ---
 
-## Step 3: Clone Kukai & Create `~/agent-state/config.json`
+## Step 3: Clone Kūkai & Create `~/agent-state/config.json`
 
 ```bash
 boxd machine exec "$VM" -- bash -lc '
@@ -87,12 +115,12 @@ curl -s "https://api.${VM}.boxd.sh/health" | jq .
 
 ---
 
-## Step 5: Preload Philosophy, Learner Profile & 2–3 Starter Learning Streams *(Recommended)*
+## Step 5: Complete the In-Browser Onboarding Wizard
 
-Before handing Kukai to the learner, seed their initial Atlas so Day 1 never feels like a blank page:
-1. Pick a preset from `presets/` (`constructionist`, `montessori`, `waldorf`, `socratic`, `feynman`, `mastery`) and copy it to `~/agent-state/philosophy.yaml`.
-2. Write a short `~/agent-state/learner_profile.md` (preferred entry points, passions/metaphor anchors, pacing).
-3. Preload 2–3 starter **Learning Streams** with tailored Living Plans and 2–3 greyed-out Frontier Sprouts in `~/agent-state/knowledge_graph.json` (or via the `stream` CLI).
+Open the Guide Onboarding link (`https://api.<VM>.boxd.sh/?token=<GUARDIAN_TOKEN>`):
+1. Set companion name, learner name/age/languages, timezone, daily minutes, and quiet hours.
+2. Pick one of the 6 philosophy presets (`constructionist`, `montessori`, `waldorf`, `socratic`, `feynman`, `mastery`) and test/choose a voice.
+3. Select 2–3 starter **Learning Streams** (plus optional custom streams and a first Nudge Seed) so Day 1 opens to an inviting Atlas with Living Plans and Frontier Sprouts.
 
 ---
 
@@ -107,13 +135,13 @@ Keep the Studio app and public shareable creations on **two separate origins** s
 
 ## Step 7: Open on Any Device (Laptop, iPad, iPhone, Android, Omarchy)
 
-1. Open your Studio URL (`https://api.<VM>.boxd.sh` or custom domain) in Safari/Chrome.
-2. Paste `LEARNER_TOKEN` on the learner's device (or `GUARDIAN_TOKEN` on the guide's device).
-3. Install as a standalone app:
+1. Open the Learner Setup URL (`https://api.<VM>.boxd.sh/?token=<LEARNER_TOKEN>`) once on the device — it saves the token automatically and strips it from the address bar.
+2. Install as a standalone app:
    - **iOS / iPadOS / Android:** Share → *Add to Home Screen*
-   - **Omarchy / Linux:** `omarchy-webapp-install "Kukai" "https://<your-studio-url>" "https://<your-studio-url>/logo.svg"`
+   - **Omarchy / Linux:** `omarchy-webapp-install "Kūkai" "https://<your-studio-url>/?token=<LEARNER_TOKEN>" "https://<your-studio-url>/logo.svg"`
    - **macOS:** Safari → *File → Add to Dock* (or pin in your Menu Bar with MenubarX)
-4. Click **Guide** in the top bar (when logged in with `GUARDIAN_TOKEN`) to tune voice, philosophy, learner profile, and Nudge Seeds.
+3. Press **Space** (or click the **Voice Orb**) to talk anytime — tapping **⤢** expands the Canvas fullscreen with a floating mini Voice Orb.
+4. Click **Guide** in the top bar (when logged in with `GUARDIAN_TOKEN`) to tune voice, model/effort, guardrails, philosophy, learner profile, and Nudge Seeds.
 
 ---
 

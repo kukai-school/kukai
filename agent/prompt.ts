@@ -54,7 +54,7 @@ export function compileSessionContext(opts: {
 		`Companion: ${config.companion.name} | Share URL: ${config.urls.share}`,
 		`Learner: ${config.learner.name} (id="${config.learner.id}"${agePart}, languages: ${config.learner.languages.join(", ")})`,
 		`Guides: ${guidesText}`,
-		`Guardrails: kid_safe=${config.guardrails.kid_safe}${config.guardrails.daily_minutes ? `, daily_minutes=${config.guardrails.daily_minutes}` : ""}${config.guardrails.quiet_hours ? `, quiet_hours=${config.guardrails.quiet_hours}` : ""}`,
+		`Guardrails: kid_safe=${config.guardrails.kid_safe}${config.guardrails.daily_minutes ? `, daily_minutes=${config.guardrails.daily_minutes}` : ""}${config.guardrails.quiet_hours ? `, quiet_hours=${config.guardrails.quiet_hours}` : ""}${config.guardrails.timezone ? `, timezone=${config.guardrails.timezone}` : ""}`,
 		"",
 		"### Active Learning Philosophy (philosophy.yaml)",
 		phil.yaml.trim(),

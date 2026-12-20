@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# trace — inspect Kukai's SQLite turn log from your laptop (wakes VM if sleeping).
+# trace — inspect Kūkai's SQLite turn log from your laptop (wakes VM if sleeping).
 #   TRACE_VM=kukai-maya agent/trace            last 20 turns
 #   TRACE_VM=kukai-maya agent/trace 50         last 50 turns
 #   TRACE_VM=kukai-maya agent/trace show <n>   full prompt, reply, tokens, and error for turn n

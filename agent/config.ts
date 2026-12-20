@@ -44,10 +44,15 @@ export const GEMINI_TTS_VOICES = [
 ] as const;
 
 export type InstanceConfig = {
+	onboarded: boolean;
 	companion: {
 		name: string;
 		voice: string;
 		voice_style?: string;
+		model?: string;
+		effort?: string;
+		builder_model?: string;
+		builder_effort?: string;
 	};
 	learner: {
 		id: string;
@@ -62,11 +67,13 @@ export type InstanceConfig = {
 	guardrails: {
 		daily_minutes?: number;
 		quiet_hours?: string;
+		timezone?: string;
 		kid_safe: boolean;
 	};
 };
 
 type RawConfig = {
+	onboarded?: boolean;
 	companion?: Partial<InstanceConfig["companion"]>;
 	learner?: Partial<InstanceConfig["learner"]>;
 	guides?: GuideEntry[];
@@ -77,10 +84,105 @@ type RawConfig = {
 	guardrails?: Partial<InstanceConfig["guardrails"]>;
 };
 
+export function isValidTimezone(tz: string): boolean {
+	const clean = tz.trim();
+	if (!clean) return false;
+	try {
+		Intl.DateTimeFormat(undefined, { timeZone: clean });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function resolveTimezone(tz?: string): string {
+	if (tz && isValidTimezone(tz)) return tz.trim();
+	return "UTC";
+}
+
+function localClockParts(now: Date, timezone?: string): {
+	year: number;
+	month: number;
+	day: number;
+	hour: number;
+	minute: number;
+	second: number;
+} {
+	const tz = resolveTimezone(timezone);
+	const fmt = new Intl.DateTimeFormat("en-US", {
+		timeZone: tz,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit",
+		hourCycle: "h23",
+	});
+	const map: Record<string, number> = {};
+	for (const p of fmt.formatToParts(now)) {
+		if (p.type !== "literal") map[p.type] = Number(p.value);
+	}
+	return {
+		year: map.year,
+		month: map.month,
+		day: map.day,
+		hour: map.hour === 24 ? 0 : map.hour,
+		minute: map.minute,
+		second: map.second,
+	};
+}
+
+function parseQuietHours(spec?: string): { start: number; end: number } | null {
+	if (!spec) return null;
+	const m = spec.trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+	if (!m) return null;
+	const startH = Number(m[1]);
+	const startM = Number(m[2]);
+	const endH = Number(m[3]);
+	const endM = Number(m[4]);
+	if (startH > 23 || endH > 23 || startM > 59 || endM > 59) return null;
+	const start = startH * 60 + startM;
+	const end = endH * 60 + endM;
+	if (start === end) return null;
+	return { start, end };
+}
+
+/** Validate a quiet-hours window like "21:00-07:00" (00:00–23:59, distinct start and end). */
+export function isValidQuietHours(spec: string): boolean {
+	return parseQuietHours(spec) !== null;
+}
+
+/** Check whether `now` falls inside a quiet-hours window like "21:00-07:00" in `timezone`. */
+export function isInQuietHours(spec?: string, timezone?: string, now = new Date()): boolean {
+	const parsed = parseQuietHours(spec);
+	if (!parsed) return false;
+	const parts = localClockParts(now, timezone);
+	const cur = parts.hour * 60 + parts.minute;
+	return parsed.start < parsed.end ? cur >= parsed.start && cur < parsed.end : cur >= parsed.start || cur < parsed.end;
+}
+
+/** Return the UTC ISO timestamp corresponding to 00:00:00 local time on `now`'s day in `timezone`. */
+export function startOfLocalDayIso(timezone?: string, now = new Date()): string {
+	const tz = resolveTimezone(timezone);
+	const { year, month, day } = localClockParts(now, tz);
+	const utcMidnightGuess = Date.UTC(year, month - 1, day, 0, 0, 0);
+	// Two-pass offset refinement handles DST transitions accurately.
+	let ts = utcMidnightGuess;
+	for (let i = 0; i < 2; i++) {
+		const p = localClockParts(new Date(ts), tz);
+		const localAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+		const diff = utcMidnightGuess - localAsUtc;
+		ts += diff;
+	}
+	return new Date(ts).toISOString();
+}
+
 export function loadConfig(stateDir: string): InstanceConfig {
 	const configPath = join(stateDir, "config.json");
+	const configExists = existsSync(configPath);
 	let raw: RawConfig = {};
-	if (existsSync(configPath)) {
+	if (configExists) {
 		try {
 			raw = JSON.parse(readFileSync(configPath, "utf8")) as RawConfig;
 		} catch (err) {
@@ -91,20 +193,25 @@ export function loadConfig(stateDir: string): InstanceConfig {
 	const envShare = process.env.KUKAI_SHARE_URL;
 	const envVoice = process.env.KUKAI_TTS_VOICE;
 	const envVoiceStyle = process.env.KUKAI_TTS_STYLE;
+	const envModel = process.env.KUKAI_MODEL;
+	const envEffort = process.env.KUKAI_EFFORT;
+	const envBuilderModel = process.env.KUKAI_BUILDER_MODEL;
+	const envBuilderEffort = process.env.KUKAI_BUILDER_EFFORT;
+	const envTimezone = process.env.KUKAI_TIMEZONE;
 	const envLangs = process.env.KUKAI_LANGUAGES
 		? process.env.KUKAI_LANGUAGES.split(",").map((s) => s.trim()).filter(Boolean)
 		: undefined;
 
 	const rawLearner = raw.learner ?? raw.child ?? {};
 	const learnerAge = process.env.KUKAI_LEARNER_AGE ?? process.env.KUKAI_CHILD_AGE;
-	const parsedAge = learnerAge ? Number(learnerAge) : rawLearner.age;
+	const parsedAge = rawLearner.age ?? (learnerAge ? Number(learnerAge) : undefined);
 	const age = typeof parsedAge === "number" && Number.isFinite(parsedAge) && parsedAge > 0 ? parsedAge : undefined;
 
 	const learner: InstanceConfig["learner"] = {
-		id: (process.env.KUKAI_LEARNER_ID ?? process.env.KUKAI_CHILD_ID ?? rawLearner.id ?? "learner").toLowerCase(),
-		name: process.env.KUKAI_LEARNER_NAME ?? process.env.KUKAI_CHILD_NAME ?? rawLearner.name ?? "Explorer",
+		id: (rawLearner.id ?? process.env.KUKAI_LEARNER_ID ?? process.env.KUKAI_CHILD_ID ?? "learner").toLowerCase(),
+		name: rawLearner.name ?? process.env.KUKAI_LEARNER_NAME ?? process.env.KUKAI_CHILD_NAME ?? "Explorer",
 		age,
-		languages: envLangs ?? (rawLearner.languages?.length ? rawLearner.languages : ["English"]),
+		languages: rawLearner.languages?.length ? rawLearner.languages : (envLangs ?? ["English"]),
 	};
 
 	let guides: GuideEntry[] = [];
@@ -128,12 +235,20 @@ export function loadConfig(stateDir: string): InstanceConfig {
 
 	const share = (envShare ?? raw.urls?.share ?? "http://localhost:8788").replace(/\/+$/, "");
 	const kidSafe = raw.guardrails?.kid_safe ?? (typeof age === "number" ? age < 16 : true);
+	const rawTz = raw.guardrails?.timezone ?? envTimezone ?? "UTC";
+	const timezone = resolveTimezone(rawTz);
 
 	return {
+		onboarded: configExists ? raw.onboarded !== false : false,
 		companion: {
-			name: process.env.KUKAI_COMPANION_NAME ?? raw.companion?.name ?? "Kukai",
-			voice: envVoice ?? raw.companion?.voice ?? "Puck",
-			voice_style: envVoiceStyle ?? raw.companion?.voice_style ?? "Warm, curious, lively conversational pace",
+			name: raw.companion?.name ?? process.env.KUKAI_COMPANION_NAME ?? "Kūkai",
+			voice: raw.companion?.voice ?? envVoice ?? "Puck",
+			voice_style:
+				raw.companion?.voice_style ?? envVoiceStyle ?? "Warm, curious, lively conversational pace",
+			model: raw.companion?.model ?? envModel ?? "gemini-4-hydrogen-low",
+			effort: raw.companion?.effort ?? envEffort ?? "",
+			builder_model: raw.companion?.builder_model ?? envBuilderModel ?? "gemini-4-neon-medium",
+			builder_effort: raw.companion?.builder_effort ?? envBuilderEffort ?? "",
 		},
 		learner,
 		guides,
@@ -141,6 +256,7 @@ export function loadConfig(stateDir: string): InstanceConfig {
 		guardrails: {
 			daily_minutes: raw.guardrails?.daily_minutes,
 			quiet_hours: raw.guardrails?.quiet_hours,
+			timezone,
 			kid_safe: kidSafe,
 		},
 	};

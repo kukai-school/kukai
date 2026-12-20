@@ -1,4 +1,4 @@
-# Kukai Design System (`DESIGN.md`) — Bauhaus Workshop (Light & Dark)
+# Kūkai Design System (`DESIGN.md`) — Bauhaus Workshop (Light & Dark)
 
 > **Aesthetic North Star:** *Tactile, playful, geometric craft* — **MIT Lifelong Kindergarten** meets **Swiss / Bauhaus & Teenage Engineering**.
 > Calm enough for deep study, joyful enough for a 10-year-old building games, and crisp enough for an adult exploring jazz harmony or physics.
@@ -18,7 +18,7 @@ Works cleanly from `16px` favicon up to `512px` PWA icon.
 
 ## 2. Color Tokens (Light & Dark)
 
-Kukai defaults to the device's `prefers-color-scheme` and provides a 1-click **☀ / ☾** toggle persisted in `localStorage`.
+Kūkai defaults to the device's `prefers-color-scheme` and provides a 1-click **☀ / ☾** toggle persisted in `localStorage`.
 
 | Token | Light Mode (Day Workbench) | Dark Mode (Night Workbench) | Role |
 | :--- | :---: | :---: | :--- |
@@ -72,14 +72,14 @@ Kukai defaults to the device's `prefers-color-scheme` and provides a 1-click **�
 
 ---
 
-## 6. GenUI Canvas Widget Guidelines (For Kukai's Own Output)
+## 6. GenUI Canvas Widget Guidelines (For Kūkai's Own Output)
 
-Whenever Kukai generates an interactive HTML widget, diagram, simulation, or Concept Card for the Canvas:
+Whenever Kūkai generates an interactive HTML widget, diagram, simulation, or Concept Card for the Canvas:
 - Match the **Bauhaus Workshop** ethos: clean geometric layout, generous whitespace, high-contrast typography, crisp `1px` borders, and tactile sliders/buttons.
 - Prefer **responsive layouts** that work on both iPad and desktop without horizontal scroll.
 - Use the Bauhaus accent palette (`#2563EB`, `#10B981`, `#EAB308`, `#EF4444`) sparingly and purposefully to encode meaning (forces, variables, chord tones, states).
 - Support `prefers-color-scheme` (or clean high-contrast dark canvas for space/physics simulations).
-- **Live Canvas State Bridge (`kukai:state`):** Interactive simulations, toys, and games should report their current state to the Studio parent window whenever parameters or game state change so Kukai sees what the learner just tried:
+- **Live Canvas State Bridge (`kukai:state`):** Interactive simulations, toys, and games should report their current state to the Studio parent window whenever parameters or game state change so Kūkai sees what the learner just tried:
   ```js
   window.parent.postMessage({ type: "kukai:state", state: { gravity: 9.8, speed: 0.4, status: "crashed" } }, "*");
   ```

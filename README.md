@@ -54,8 +54,11 @@ For now, Kūkai is intentionally opinionated around [**boxd**](https://boxd.sh) 
 Point Antigravity, Claude Code, Codex, or Cursor at this repo (or copy the prompt from [kukai.school](https://kukai.school)) and say:
 > *"Follow `DEPLOY.md` to deploy a fresh Kūkai instance on a new `boxd` VM for my 10-year-old."*
 
-### Option B — Manual Setup (~3 minutes)
-See [**DEPLOY.md**](./DEPLOY.md) for the complete step-by-step setup, HTTPS proxy binding, and installing Kūkai as a standalone app on **iPad / iPhone / Android** (PWA), **Omarchy / Linux** (`omarchy-webapp-install`), or **macOS** (Dock / Menu Bar).
+### Option B — One-Command Provisioning (~2 minutes)
+```bash
+./agent/provision kukai-maya
+```
+It creates the `boxd` VM, configures isolated `api` + `share` HTTPS origins, generates per-instance tokens, runs setup, and prints your **Guide Onboarding Wizard** link, **Learner Setup** link, and `omarchy-webapp-install` command. See [**DEPLOY.md**](./DEPLOY.md) for manual steps, model benchmarking (`./agent/bench`), and device install instructions.
 
 ---
 

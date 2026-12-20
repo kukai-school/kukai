@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# canvas — control Kukai's visual canvas & live status mid-turn.
+# canvas — control Kūkai's visual canvas & live status mid-turn.
 #   canvas status "<short progress>"
 #   canvas html <path.html> --title "<title>"
 #   canvas image <path.png> --title "<title>"
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 API_URL="${KUKAI_API_URL:-http://127.0.0.1:8787}"
-TOKEN="${KUKAI_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kukai turn)}"
+TOKEN="${KUKAI_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kūkai turn)}"
 STATE="${KUKAI_STATE_DIR:-$HOME/agent-state}"
 CANVAS_DIR="$STATE/canvas"
 MEDIA_DIR="$STATE/media"

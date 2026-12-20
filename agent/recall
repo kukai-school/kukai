@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# recall "<query>" [limit=10] — search Kukai's SQLite FTS5 turn history, journal, and Knowledge Graph.
+# recall "<query>" [limit=10] — search Kūkai's SQLite FTS5 turn history, journal, and Knowledge Graph.
 set -euo pipefail
 
 query="${1:?usage: recall \"<query>\" [limit=10]}"

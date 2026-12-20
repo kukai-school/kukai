@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# reload — put Kukai live safely on the boxd VM.
+# reload — put Kūkai live safely on the boxd VM.
 #   reload          validate syntax/build, then restart in background once no turn is active
 #   reload --now    same, in foreground (used by laptop `agent/deploy`)
 # Automatically rolls back to ~/agent-state/last-good-commit if /health fails after restart.
@@ -19,8 +19,7 @@ mkdir -p "$STATE"
 
 note() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" | tee -a "$LOG" >&2; }
 event() {
-	jq -cn --arg t "$(date -u +%FT%T.000Z)" --arg r "$1" --arg c "$(git -C "$REPO" rev-parse --short HEAD)" \
-		'{t: $t, kind: "reload", reload: $r, commit: $c}' >> "$STATE/log.jsonl"
+	note "event=$1 commit=$(git -C "$REPO" rev-parse --short HEAD)"
 }
 
 # 1. Pre-flight checks

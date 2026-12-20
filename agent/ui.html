@@ -7,7 +7,7 @@
   <meta id="themeColorMeta" name="theme-color" content="#F6F6F3" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
-  <title>Kukai Studio</title>
+  <title>Kūkai Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -182,6 +182,160 @@
     }
     .stream-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .stream-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; letter-spacing: -0.01em; }
+    .stream-plan {
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Focus / Fullscreen Canvas Mode */
+    body.canvas-focus main { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    body.canvas-focus .stage { border-right: 0; border-bottom: 0; }
+    body.canvas-focus .chat-col { display: none; }
+    .focus-pill {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      z-index: 20;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px 6px 6px;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+    body.canvas-focus .focus-pill { display: flex; }
+    .focus-pill .voice-orb { width: 36px; height: 36px; font-size: 14px; }
+    .focus-pill .focus-status {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      max-width: 190px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .focus-pill .focus-exit {
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    /* Warm Rhythm Notice */
+    .msg.rhythm {
+      align-self: stretch;
+      max-width: 100%;
+      background: color-mix(in srgb, var(--marigold) 14%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--marigold) 45%, var(--border));
+      color: var(--text);
+    }
+
+    /* Onboarding & Guide Drawer Forms */
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .field-grid { grid-template-columns: 1fr; } }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+    .check-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+    .divider { border-top: 1px solid var(--border); margin: 4px 0; }
+    .stream-manage-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .stream-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 5px 8px 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .stream-chip button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 0 4px;
+      font-size: 14px;
+      line-height: 1;
+      border-radius: 999px;
+    }
+    .stream-chip button:hover { color: var(--coral); }
+
+    .wizard { max-width: 660px; max-height: 90dvh; overflow-y: auto; gap: 14px; }
+    .wizard-steps { display: flex; gap: 6px; align-items: center; }
+    .wizard-step-dot {
+      flex: 1;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      transition: background 0.2s ease;
+    }
+    .wizard-step-dot.active { background: var(--accent); border-color: var(--accent); }
+    .preset-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+    .preset-card {
+      text-align: left;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .preset-card.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .preset-card .pname { font-weight: 700; font-size: 13px; color: var(--text); }
+    .preset-card .pdesc { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .starter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+    .starter-chip {
+      text-align: left;
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .starter-chip.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .starter-chip .stitle { font-weight: 700; font-size: 13px; color: var(--text); }
+    .starter-chip .smeta { font-size: 11px; color: var(--muted); line-height: 1.35; }
+    .code-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text);
+      overflow-x: auto;
+    }
+    .code-box code { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
     .node-list { display: flex; flex-direction: column; gap: 6px; }
     .node-btn {
       text-align: left;
@@ -291,12 +445,8 @@
     .voice-orb.recording {
       background: var(--coral);
       border-color: var(--coral);
-      animation: pulse 1.3s infinite;
-    }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
-      70% { box-shadow: 0 0 0 12px transparent; }
-      100% { box-shadow: 0 0 0 0 transparent; }
+      box-shadow: 0 0 0 var(--mic-ring, 6px) rgba(239, 68, 68, 0.30);
+      transition: box-shadow 0.08s ease-out;
     }
     .composer select, .drawer select, .drawer input, .drawer textarea {
       background: var(--surface-2);
@@ -373,7 +523,7 @@
           <polygon points="30,32 53,55 38.5,55 22.75,39.25" fill="var(--marigold)"/>
           <circle cx="40.5" cy="32" r="4" fill="var(--coral)"/>
         </svg>
-        <span id="brandTitle" class="brand">Kukai</span>
+        <span id="brandTitle" class="brand">Kūkai</span>
       </div>
       <span id="statusPill" class="pill">Connecting...</span>
       <span id="tokensPill" class="pill mono">0 tok</span>
@@ -400,17 +550,25 @@
         <div style="display:flex; gap:8px; align-items:center;">
           <button id="copyShareBtn" style="display:none">Copy share link</button>
           <a id="openShareLink" target="_blank" rel="noopener" style="display:none; color:var(--accent); font-size:12px; font-weight:600; text-decoration:none;">Open ↗</a>
+          <button id="expandCanvasBtn" class="icon-btn" title="Expand Canvas fullscreen" style="display:none">⤢</button>
         </div>
       </div>
-      <div id="stageBody" class="stage-body"></div>
+      <div style="position:relative; min-height:0; display:flex; flex-direction:column;">
+        <div id="stageBody" class="stage-body" style="flex:1;"></div>
+        <div class="focus-pill" aria-label="Fullscreen controls">
+          <button type="button" id="focusMicBtn" class="voice-orb" title="Click or press Space to talk">🎙</button>
+          <span id="focusStatus" class="focus-status">Ready</span>
+          <button type="button" id="focusExitBtn" class="focus-exit">Exit ⤡</button>
+        </div>
+      </div>
     </section>
 
     <section class="chat-col">
       <div id="messages" class="messages"></div>
       <form id="chatForm" class="composer">
         <select id="senderSel" title="Who is messaging" style="display:none"></select>
-        <button type="button" id="micBtn" class="voice-orb" title="Click to talk">🎙</button>
-        <textarea id="msgInput" rows="1" placeholder="Ask anything... (Enter to send)"></textarea>
+        <button type="button" id="micBtn" class="voice-orb" title="Click or press Space to talk">🎙</button>
+        <textarea id="msgInput" rows="1" placeholder="Ask anything... (Enter to send, Space to talk)"></textarea>
         <button type="submit" class="primary" style="height:42px; padding:0 16px;">Send</button>
       </form>
     </section>
@@ -418,7 +576,7 @@
 
   <div id="authOverlay" class="overlay" style="display:none">
     <form id="authForm" class="card">
-      <strong>Kukai API Token</strong>
+      <strong>Kūkai API Token</strong>
       <input id="tokenInput" type="password" placeholder="Paste your API token" autocomplete="off" style="background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:14px;" />
       <button type="submit" class="primary">Connect</button>
     </form>
@@ -428,7 +586,10 @@
     <div class="card drawer">
       <div class="row" style="justify-content:space-between;">
         <h3>Guide Studio</h3>
-        <button id="closeGuideBtn">Close</button>
+        <div class="row">
+          <button id="reopenOnboardBtn" style="font-size:12px;">Onboarding Wizard</button>
+          <button id="closeGuideBtn">Close</button>
+        </div>
       </div>
       <div>
         <h4>Drop a Nudge Seed</h4>
@@ -438,6 +599,81 @@
           <button id="addNudgeBtn" class="primary">Add</button>
         </div>
       </div>
+      <div class="divider"></div>
+      <div>
+        <div class="row" style="justify-content:space-between;">
+          <h4 style="margin:0;">Rhythm & Guardrails</h4>
+          <span id="todayMinBadge" class="pill mono">Today: 0 min</span>
+        </div>
+        <div class="field-grid" style="margin-top:8px;">
+          <div class="field">
+            <label for="dailyMinInput">Daily Minutes (0 = unlimited)</label>
+            <input id="dailyMinInput" type="number" min="0" max="600" placeholder="45" />
+          </div>
+          <div class="field">
+            <label for="quietHoursInput">Quiet Hours (HH:MM-HH:MM)</label>
+            <input id="quietHoursInput" placeholder="21:00-07:00" />
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label for="timezoneInput">Timezone</label>
+            <div class="row">
+              <input id="timezoneInput" placeholder="Europe/Amsterdam" style="flex:1" />
+              <button type="button" id="detectTzBtn">Detect</button>
+            </div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px; justify-content:space-between;">
+          <label class="check-row"><input id="kidSafeInput" type="checkbox" /> Kid-safe content guardrails</label>
+          <button id="saveGuardrailsBtn" class="primary">Save Guardrails</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div>
+        <h4>Brain Model & Effort (A/B Test Hydrogen vs. Helium)</h4>
+        <div class="field-grid">
+          <div class="field">
+            <label for="mainModelInput">Main Companion Model</label>
+            <input id="mainModelInput" list="modelPresets" placeholder="gemini-4-hydrogen-low" />
+          </div>
+          <div class="field">
+            <label for="mainEffortSel">Main Effort</label>
+            <select id="mainEffortSel">
+              <option value="">Default</option>
+              <option value="minimal">minimal</option>
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+              <option value="xhigh">xhigh</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="builderModelInput">Builder Model</label>
+            <input id="builderModelInput" list="modelPresets" placeholder="gemini-4-neon-medium" />
+          </div>
+          <div class="field">
+            <label for="builderEffortSel">Builder Effort</label>
+            <select id="builderEffortSel">
+              <option value="">Default</option>
+              <option value="minimal">minimal</option>
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+              <option value="xhigh">xhigh</option>
+            </select>
+          </div>
+        </div>
+        <datalist id="modelPresets">
+          <option value="gemini-4-hydrogen-low"></option>
+          <option value="gemini-4-hydrogen-medium"></option>
+          <option value="gemini-helium"></option>
+          <option value="gemini-4-neon-medium"></option>
+          <option value="gemini-4-neon-low"></option>
+        </datalist>
+        <div class="row" style="margin-top:8px; justify-content:flex-end;">
+          <button id="saveModelBtn" class="primary">Save Models</button>
+        </div>
+      </div>
+      <div class="divider"></div>
       <div>
         <h4>Learning Philosophy Preset</h4>
         <div class="row">
@@ -465,6 +701,23 @@
           <button id="saveProfileBtn" class="primary">Save Profile</button>
         </div>
       </div>
+      <div class="divider"></div>
+      <div>
+        <h4>Device Setup (Omarchy / Tablet)</h4>
+        <div class="hint" style="margin-bottom:6px;">Open the setup link once on the learner's device — it saves the token automatically and strips it from the URL.</div>
+        <div class="code-box">
+          <code id="learnerLinkCode"></code>
+          <button type="button" id="copyLearnerLinkBtn">Copy link</button>
+        </div>
+        <div class="code-box" style="margin-top:6px;">
+          <code id="omarchyCmdCode"></code>
+          <button type="button" id="copyOmarchyCmdBtn">Copy</button>
+        </div>
+      </div>
+      <div>
+        <h4>Manage Learning Streams</h4>
+        <div id="manageStreamsList" class="stream-manage-list"></div>
+      </div>
       <div>
         <h4>Active Nudge Seeds</h4>
         <pre id="nudgePre"></pre>
@@ -483,27 +736,275 @@
     </div>
   </div>
 
+  <div id="onboardOverlay" class="overlay" style="display:none">
+    <div class="card wizard">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <strong style="font-size:17px;">Welcome to Kūkai Studio</strong>
+          <div id="obSubtitle" class="hint">Step 1 of 3 — Who is learning & healthy rhythm</div>
+        </div>
+        <button type="button" id="obCloseBtn" style="display:none">Close</button>
+      </div>
+      <div class="wizard-steps">
+        <div id="obDot1" class="wizard-step-dot active"></div>
+        <div id="obDot2" class="wizard-step-dot"></div>
+        <div id="obDot3" class="wizard-step-dot"></div>
+      </div>
+
+      <div id="obStep1" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="field-grid">
+          <div class="field">
+            <label for="obCompanion">Companion Name</label>
+            <input id="obCompanion" value="Kūkai" placeholder="Kūkai" />
+          </div>
+          <div class="field">
+            <label for="obLearnerName">Learner Name</label>
+            <input id="obLearnerName" placeholder="e.g. Sam" />
+          </div>
+          <div class="field">
+            <label for="obAge">Age (optional)</label>
+            <input id="obAge" type="number" min="4" max="120" placeholder="10" />
+          </div>
+          <div class="field">
+            <label for="obLangs">Languages (comma-separated)</label>
+            <input id="obLangs" value="English" placeholder="English, Dutch" />
+          </div>
+          <div class="field">
+            <label for="obGuideName">Guide Name</label>
+            <input id="obGuideName" placeholder="Your name" />
+          </div>
+          <div class="field">
+            <label for="obGuideRole">Guide Role</label>
+            <select id="obGuideRole">
+              <option value="guardian">Guardian (Parent / Family)</option>
+              <option value="self">Self (Independent learner)</option>
+              <option value="mentor">Mentor (Teacher / Coach)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="obDailyMin">Daily Minutes (0 = unlimited)</label>
+            <input id="obDailyMin" type="number" min="0" max="600" value="45" />
+          </div>
+          <div class="field">
+            <label for="obQuietHours">Quiet Hours (HH:MM-HH:MM)</label>
+            <input id="obQuietHours" value="21:00-07:00" placeholder="21:00-07:00" />
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label for="obTimezone">Timezone</label>
+            <div class="row">
+              <input id="obTimezone" style="flex:1" placeholder="Europe/Amsterdam" />
+              <button type="button" id="obDetectTzBtn">Detect</button>
+            </div>
+          </div>
+        </div>
+        <label class="check-row"><input id="obKidSafe" type="checkbox" checked /> Enable kid-safe guardrails</label>
+      </div>
+
+      <div id="obStep2" style="display:none; flex-direction:column; gap:12px;">
+        <div>
+          <div class="hint" style="margin-bottom:8px;">Pick a starting learning philosophy (you can tweak every dial and rule anytime in Guide Studio):</div>
+          <div id="obPresetCards" class="preset-cards"></div>
+        </div>
+        <div class="divider"></div>
+        <div class="field">
+          <label for="obVoiceSel">Companion Voice (Gemini 3.8 TTS)</label>
+          <div class="row">
+            <select id="obVoiceSel" style="flex:1"></select>
+            <button type="button" id="obTestVoiceBtn">Test Voice</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="obVoiceStyle">Voice Delivery Style</label>
+          <input id="obVoiceStyle" value="Warm, curious, lively conversational pace" />
+        </div>
+      </div>
+
+      <div id="obStep3" style="display:none; flex-direction:column; gap:12px;">
+        <div>
+          <div class="hint" style="margin-bottom:8px;">Pick 2–3 starter Learning Streams so Day 1 opens to an inviting Atlas instead of a blank page:</div>
+          <div id="obStarterGrid" class="starter-grid"></div>
+          <div class="row" style="margin-top:8px;">
+            <input id="obCustomStreamInput" placeholder="Add a custom stream (e.g. Dinosaurs, Chess, Robotics)" style="flex:1" />
+            <button type="button" id="obAddCustomStreamBtn">Add</button>
+          </div>
+          <div id="obCustomStreamsList" class="stream-manage-list"></div>
+        </div>
+        <div class="field">
+          <label for="obProfile">How they learn best (learner_profile.md)</label>
+          <textarea id="obProfile" rows="4"></textarea>
+        </div>
+        <div class="field">
+          <label for="obNudge">Optional first Nudge Seed (something to weave in naturally)</label>
+          <input id="obNudge" placeholder="e.g. Loves building rockets; weave in gravity and fractions naturally when it fits." />
+        </div>
+      </div>
+
+      <div id="obDone" style="display:none; flex-direction:column; gap:12px;">
+        <div style="font-size:14px; line-height:1.5;">
+          All set! Your Atlas, philosophy, and voice are ready. Open the setup link once on the learner's laptop or tablet — it logs them in automatically and cleans the URL.
+        </div>
+        <div class="field">
+          <label>Learner Setup Link</label>
+          <div class="code-box">
+            <code id="obDoneLinkCode"></code>
+            <button type="button" id="obDoneCopyLinkBtn" class="primary">Copy link</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Omarchy Webapp Install Command</label>
+          <div class="code-box">
+            <code id="obDoneOmarchyCode"></code>
+            <button type="button" id="obDoneCopyOmarchyBtn">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="obError" class="hint" style="color:var(--coral); display:none;"></div>
+
+      <div class="row" style="justify-content:space-between;">
+        <button type="button" id="obBackBtn" style="visibility:hidden;">← Back</button>
+        <div class="row">
+          <button type="button" id="obNextBtn" class="primary">Next →</button>
+          <button type="button" id="obFinishBtn" class="primary" style="display:none;">Finish Setup</button>
+          <button type="button" id="obOpenStudioBtn" class="primary" style="display:none;">Open Studio</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const TOKEN_KEY = "kukai_api_token";
     const THEME_KEY = "kukai_theme";
+    // Magic one-time setup link: /?token=... saves token and scrubs URL immediately
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlToken = urlParams.get("token");
+    if (urlToken) {
+      localStorage.setItem(TOKEN_KEY, urlToken.trim());
+      history.replaceState({}, "", window.location.pathname);
+    }
     let token = localStorage.getItem(TOKEN_KEY) || "";
-    let companionName = "Kukai";
+    let companionName = "Kūkai";
     let activeTab = "canvas";
     let currentCanvas = { kind: "empty", title: "" };
     let latestCanvasState = null;
     let currentGraph = { streams: [], nodes: [], edges: [] };
     let currentProjects = [];
+    let currentRole = "learner";
     let es = null;
     let streamingEl = null;
     let currentShareUrl = "";
     let voiceEnabled = localStorage.getItem("kukai_voice") !== "off";
     let mediaRecorder = null;
     let audioChunks = [];
+    let audioCtx = null;
+    let micRaf = null;
     let currentAudio = null;
     let speechQueue = [];
     let speakingNow = false;
+    let cachedLearnerToken = "";
+    let lastStatusText = "Ready";
 
     const $ = (id) => document.getElementById(id);
+
+    const STARTER_STREAMS = [
+      {
+        id: "space-and-rockets",
+        title: "Space & Rockets",
+        emoji: "🚀",
+        plan: "Start with a playable gravity toy — tweak thrust and orbit speed before touching equations.",
+        sprouts: [
+          "What if planets had real gravity that bends your ship?",
+          "How do real rockets steer with no air to push against?",
+          "Why does the Moon never fall into Earth?",
+        ],
+      },
+      {
+        id: "game-design",
+        title: "Game Design & Coding",
+        emoji: "🎮",
+        plan: "Co-build tiny playable arcade toys turn by turn — learner chooses rules, twists, and feel.",
+        sprouts: [
+          "Build a tiny dodger game with a twist you invent",
+          "What makes jumping in a platformer feel snappy?",
+          "Design a boss wave with a sneaky pattern",
+        ],
+      },
+      {
+        id: "music-and-rhythm",
+        title: "Music & Rhythm",
+        emoji: "🎵",
+        plan: "Play with interactive beat grids and chord loopers first — discover ratios and tension by ear.",
+        sprouts: [
+          "Open a 4-chord looper and swap one note to feel tension",
+          "Why do octaves sound like the same note?",
+          "Make a polyrhythm drum toy (3 beats against 4)",
+        ],
+      },
+      {
+        id: "nature-and-science",
+        title: "Nature & Science",
+        emoji: "🌿",
+        plan: "Explore living systems and real-world experiments — bridge screen models to backyard observations.",
+        sprouts: [
+          "How do ants find the shortest path without a map?",
+          "Build a mini ecosystem simulator (foxes & rabbits)",
+          "Try dropping a heavy ball and crumpled paper at home",
+        ],
+      },
+      {
+        id: "drawing-and-stories",
+        title: "Drawing & Stories",
+        emoji: "🎨",
+        plan: "Imagination first: dream up characters, worlds, and branching tales before generating visuals.",
+        sprouts: [
+          "Co-write a branching mystery where you choose the clues",
+          "Invent a creature built to survive on an ocean planet",
+          "Make a flipbook-style animation toy",
+        ],
+      },
+      {
+        id: "math-puzzles",
+        title: "Math Puzzles",
+        emoji: "🧩",
+        plan: "Visual, pokeable puzzles and extreme edge cases — zero rote worksheets or timed drills.",
+        sprouts: [
+          "Can you slice a pizza to beat every friend's share?",
+          "Explore infinity using the Hilbert Hotel paradox",
+          "Invent a 2-question puzzle to stump your parents",
+        ],
+      },
+    ];
+
+    function setFocusMode(on) {
+      const enabled = Boolean(on) && activeTab === "canvas";
+      document.body.classList.toggle("canvas-focus", enabled);
+      $("expandCanvasBtn").textContent = enabled ? "⤡" : "⤢";
+      $("expandCanvasBtn").title = enabled ? "Exit fullscreen Canvas" : "Expand Canvas fullscreen";
+    }
+
+    function syncMicButtons(recording) {
+      for (const id of ["micBtn", "focusMicBtn"]) {
+        const b = $(id);
+        if (!b) continue;
+        b.textContent = recording ? "■" : "🎙";
+        b.classList.toggle("recording", recording);
+        if (!recording) b.style.setProperty("--mic-ring", "0px");
+      }
+    }
+
+    function buildSetupLinks(learnerTok) {
+      const origin = window.location.origin;
+      const link = learnerTok ? `${origin}/?token=${learnerTok}` : origin;
+      const safeName = companionName.replace(/"/g, "");
+      const cmd = `omarchy-webapp-install "${safeName}" "${link}" "${origin}/logo.svg"`;
+      return { link, cmd };
+    }
+
+    async function copyWithFlash(btn, text, label) {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = label), 1500);
+    }
 
     // Theme handling (Bauhaus Light + Dark, honors system preference by default)
     function applyTheme(theme) {
@@ -532,6 +1033,7 @@
       document.querySelectorAll(".stage-tabs .tab").forEach((b) => {
         b.classList.toggle("active", b.dataset.tab === tab);
       });
+      if (tab !== "canvas") setFocusMode(false);
       renderStage();
     }
     document.querySelectorAll(".stage-tabs .tab").forEach((b) => {
@@ -597,8 +1099,9 @@
 
     async function sendChat(message, stream) {
       const sender = $("senderSel").value || undefined;
-      await api("/api/chat", {
+      const res = await fetch("/api/chat", {
         method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + token },
         body: JSON.stringify({
           message,
           sender,
@@ -606,6 +1109,66 @@
           canvas_state: activeTab === "canvas" && latestCanvasState ? latestCanvasState : undefined,
         }),
       });
+      if (res.status === 401) {
+        $("authOverlay").style.display = "flex";
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && (data.quiet_hours || data.daily_limit)) {
+        addMsg("rhythm", "Rhythm", data.error || "Time for a calm break — let's continue tomorrow!");
+        setStatus(data.quiet_hours ? "Quiet hours" : "Paused for today", "");
+        return;
+      }
+      if (!res.ok) {
+        addMsg("bot", "Error", data.error || "Could not send message.");
+      }
+    }
+
+    function stopMicMeter() {
+      if (micRaf) {
+        cancelAnimationFrame(micRaf);
+        micRaf = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+    }
+
+    function startMicMeter(stream) {
+      stopMicMeter();
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        const src = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const buf = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          if (!mediaRecorder || mediaRecorder.state !== "recording") return;
+          analyser.getByteFrequencyData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) sum += buf[i];
+          const avg = sum / buf.length;
+          const px = Math.min(20, Math.round(4 + (avg / 70) * 16));
+          for (const id of ["micBtn", "focusMicBtn"]) {
+            const b = $(id);
+            if (b) b.style.setProperty("--mic-ring", `${px}px`);
+          }
+          micRaf = requestAnimationFrame(tick);
+        };
+        micRaf = requestAnimationFrame(tick);
+      } catch {}
+    }
+
+    function pickAudioMime() {
+      if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return "";
+      for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]) {
+        if (MediaRecorder.isTypeSupported(m)) return m;
+      }
+      return "";
     }
 
     async function toggleMic() {
@@ -613,23 +1176,29 @@
         mediaRecorder.stop();
         return;
       }
+      // Barge-in: stop companion speech immediately so it never records itself
+      stopSpeech();
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         audioChunks = [];
-        const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
-        mediaRecorder = new MediaRecorder(stream, { mimeType: mime });
+        const mime = pickAudioMime();
+        mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        const actualMime = mediaRecorder.mimeType || mime || "audio/webm";
         mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
         mediaRecorder.onstop = async () => {
+          stopMicMeter();
           stream.getTracks().forEach((t) => t.stop());
-          $("micBtn").textContent = "🎙";
-          $("micBtn").classList.remove("recording");
-          const blob = new Blob(audioChunks, { type: mime });
-          if (blob.size < 500) return;
+          syncMicButtons(false);
+          const blob = new Blob(audioChunks, { type: actualMime });
+          if (blob.size < 500) {
+            setStatus("Ready", "live");
+            return;
+          }
           setStatus("Transcribing...", "busy");
           try {
             const res = await fetch("/api/transcribe", {
               method: "POST",
-              headers: { authorization: "Bearer " + token, "content-type": mime },
+              headers: { authorization: "Bearer " + token, "content-type": actualMime },
               body: blob,
             });
             const data = await res.json();
@@ -644,18 +1213,22 @@
           }
         };
         mediaRecorder.start();
-        $("micBtn").textContent = "■";
-        $("micBtn").classList.add("recording");
+        syncMicButtons(true);
+        startMicMeter(stream);
         setStatus("Listening...", "busy");
       } catch (err) {
+        syncMicButtons(false);
         alert("Microphone access denied: " + err.message);
       }
     }
 
     function setStatus(text, cls = "") {
+      lastStatusText = text;
       const p = $("statusPill");
       p.textContent = text;
       p.className = "pill " + cls;
+      const fs = $("focusStatus");
+      if (fs) fs.textContent = text;
     }
 
     function addMsg(role, sender, text) {
@@ -684,9 +1257,11 @@
         currentShareUrl = c?.shareable && c?.url ? c.url : "";
         $("copyShareBtn").style.display = currentShareUrl ? "" : "none";
         $("openShareLink").style.display = currentShareUrl ? "" : "none";
+        $("expandCanvasBtn").style.display = c && c.kind !== "empty" ? "" : "none";
         if (currentShareUrl) $("openShareLink").href = currentShareUrl;
 
         if (!c || c.kind === "empty") {
+          setFocusMode(false);
           body.innerHTML = `<div class="empty-stage">Ask <strong>${escapeHtml(companionName)}</strong> anything, or open <strong>Atlas</strong> to explore your Learning Streams and Fog-of-War Frontier Sprouts.</div>`;
           return;
         }
@@ -719,6 +1294,7 @@
       $("canvasTitle").textContent = "";
       $("copyShareBtn").style.display = "none";
       $("openShareLink").style.display = "none";
+      $("expandCanvasBtn").style.display = "none";
 
       if (activeTab === "atlas") {
         renderAtlas(body);
@@ -755,6 +1331,14 @@
         contBtn.onclick = () => sendChat(`Let's continue our "${s.title}" learning stream!`, s.id);
         head.append(title, contBtn);
         card.append(head);
+
+        if (s.plan) {
+          const planEl = document.createElement("div");
+          planEl.className = "stream-plan";
+          planEl.textContent = s.plan;
+          planEl.title = s.plan;
+          card.append(planEl);
+        }
 
         const list = document.createElement("div");
         list.className = "node-list";
@@ -919,8 +1503,43 @@
       return res.json();
     }
 
+    function renderManageStreams() {
+      const box = $("manageStreamsList");
+      box.innerHTML = "";
+      const streams = currentGraph?.streams || [];
+      if (streams.length === 0) {
+        box.innerHTML = '<span class="hint">No learning streams yet.</span>';
+        return;
+      }
+      for (const s of streams) {
+        const chip = document.createElement("span");
+        chip.className = "stream-chip";
+        const label = document.createElement("span");
+        label.textContent = `${s.emoji || "✨"} ${s.title}`;
+        const del = document.createElement("button");
+        del.type = "button";
+        del.textContent = "×";
+        del.title = `Remove ${s.title}`;
+        del.onclick = async () => {
+          if (!confirm(`Remove stream "${s.title}" and its nodes from the Atlas?`)) return;
+          const res = await api("/api/guide/stream/delete", {
+            method: "POST",
+            body: JSON.stringify({ id: s.id }),
+          });
+          if (res.ok && res.graph) {
+            currentGraph = res.graph;
+            renderManageStreams();
+            if (activeTab === "atlas") renderStage();
+          }
+        };
+        chip.append(label, del);
+        box.append(chip);
+      }
+    }
+
     async function openGuideDrawer() {
       const data = await api("/api/guide/state");
+      cachedLearnerToken = data.learner_token || "";
       const psel = $("presetSel");
       psel.innerHTML = "";
       for (const p of data.presets || []) {
@@ -947,13 +1566,153 @@
         if (v === data.voice?.current) opt.selected = true;
         vsel.append(opt);
       }
+      const g = data.guardrails || {};
+      const limitLabel = g.daily_minutes ? ` / ${g.daily_minutes}` : "";
+      $("todayMinBadge").textContent = `Today: ${data.today_minutes ?? 0}${limitLabel} min`;
+      $("dailyMinInput").value = g.daily_minutes ?? 0;
+      $("quietHoursInput").value = g.quiet_hours || "";
+      $("timezoneInput").value = g.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      $("kidSafeInput").checked = g.kid_safe !== false;
+
+      const m = data.models || {};
+      $("mainModelInput").value = m.model || "gemini-4-hydrogen-low";
+      $("mainEffortSel").value = m.effort || "";
+      $("builderModelInput").value = m.builder_model || "gemini-4-neon-medium";
+      $("builderEffortSel").value = m.builder_effort || "";
+
+      const links = buildSetupLinks(cachedLearnerToken);
+      $("learnerLinkCode").textContent = links.link;
+      $("omarchyCmdCode").textContent = links.cmd;
+
       $("voiceStyleInput").value = data.voice?.style || "";
       $("philYaml").value = data.philosophy?.yaml || "";
       $("profileMd").value = data.learner_profile || "";
       $("nudgePre").textContent = data.nudge_seeds || "";
       $("memoryPre").textContent = data.memory || "";
       $("digestPre").textContent = data.digests || "(No digests yet — runs automatically after sessions or click Run Reflection Now.)";
+      renderManageStreams();
       $("guideOverlay").style.display = "flex";
+    }
+
+    // ---------- 3-Step Guide Onboarding Wizard ----------
+    let obStep = 1;
+    let obSelectedPreset = "constructionist";
+    const obSelectedStarters = new Set(["space-and-rockets", "game-design", "music-and-rhythm"]);
+    const obCustomStreams = [];
+
+    function renderObStep() {
+      const subtitles = {
+        1: "Step 1 of 3 — Who is learning & healthy rhythm",
+        2: "Step 2 of 3 — Learning philosophy & voice",
+        3: "Step 3 of 3 — Seed Day-1 Curiosity Atlas",
+        4: "Ready! Hand it to the learner",
+      };
+      $("obSubtitle").textContent = subtitles[obStep] || "";
+      $("obStep1").style.display = obStep === 1 ? "flex" : "none";
+      $("obStep2").style.display = obStep === 2 ? "flex" : "none";
+      $("obStep3").style.display = obStep === 3 ? "flex" : "none";
+      $("obDone").style.display = obStep === 4 ? "flex" : "none";
+      $("obDot1").classList.toggle("active", obStep >= 1);
+      $("obDot2").classList.toggle("active", obStep >= 2);
+      $("obDot3").classList.toggle("active", obStep >= 3);
+      $("obBackBtn").style.visibility = obStep === 2 || obStep === 3 ? "visible" : "hidden";
+      $("obNextBtn").style.display = obStep === 1 || obStep === 2 ? "" : "none";
+      $("obFinishBtn").style.display = obStep === 3 ? "" : "none";
+      $("obOpenStudioBtn").style.display = obStep === 4 ? "" : "none";
+      $("obError").style.display = "none";
+    }
+
+    function renderObStarterGrid() {
+      const grid = $("obStarterGrid");
+      grid.innerHTML = "";
+      for (const s of STARTER_STREAMS) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "starter-chip" + (obSelectedStarters.has(s.id) ? " selected" : "");
+        btn.innerHTML = `<span class="stitle">${escapeHtml(s.emoji)} ${escapeHtml(s.title)}</span><span class="smeta">${escapeHtml(s.sprouts[0])}</span>`;
+        btn.onclick = () => {
+          if (obSelectedStarters.has(s.id)) obSelectedStarters.delete(s.id);
+          else obSelectedStarters.add(s.id);
+          renderObStarterGrid();
+        };
+        grid.append(btn);
+      }
+      const clist = $("obCustomStreamsList");
+      clist.innerHTML = "";
+      obCustomStreams.forEach((title, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "stream-chip";
+        const span = document.createElement("span");
+        span.textContent = `✨ ${title}`;
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.textContent = "×";
+        rm.onclick = () => {
+          obCustomStreams.splice(idx, 1);
+          renderObStarterGrid();
+        };
+        chip.append(span, rm);
+        clist.append(chip);
+      });
+    }
+
+    async function openOnboardingWizard(allowClose = true) {
+      obCustomStreams.length = 0;
+      $("obCustomStreamInput").value = "";
+      const data = await api("/api/guide/state");
+      cachedLearnerToken = data.learner_token || "";
+      const cfg = data.config || {};
+      const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+      $("obCloseBtn").style.display = allowClose ? "" : "none";
+      $("obCompanion").value = cfg.companion?.name || "Kūkai";
+      $("obLearnerName").value = cfg.learner?.name && cfg.learner.name !== "Explorer" ? cfg.learner.name : "";
+      $("obAge").value = cfg.learner?.age || "";
+      $("obLangs").value = (cfg.learner?.languages || ["English"]).join(", ");
+      const primaryG = (cfg.guides || [])[0] || {};
+      $("obGuideName").value = primaryG.name && primaryG.name !== "Guide" ? primaryG.name : "";
+      $("obGuideRole").value = primaryG.role || "guardian";
+      $("obDailyMin").value = cfg.guardrails?.daily_minutes ?? 45;
+      $("obQuietHours").value = cfg.guardrails?.quiet_hours || "21:00-07:00";
+      $("obTimezone").value = cfg.guardrails?.timezone && cfg.guardrails.timezone !== "UTC" ? cfg.guardrails.timezone : browserTz;
+      $("obKidSafe").checked = cfg.guardrails?.kid_safe !== false;
+
+      obSelectedPreset = data.philosophy?.preset || "constructionist";
+      const pc = $("obPresetCards");
+      pc.innerHTML = "";
+      for (const p of data.presets || []) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "preset-card" + (p.id === obSelectedPreset ? " selected" : "");
+        card.innerHTML = `<span class="pname">${escapeHtml(p.name)}</span><span class="pdesc">${escapeHtml(p.description)}</span>`;
+        card.onclick = () => {
+          obSelectedPreset = p.id;
+          pc.querySelectorAll(".preset-card").forEach((el) => el.classList.remove("selected"));
+          card.classList.add("selected");
+        };
+        pc.append(card);
+      }
+
+      const vsel = $("obVoiceSel");
+      vsel.innerHTML = "";
+      for (const v of data.voice?.available || []) {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = v;
+        if (v === data.voice?.current) opt.selected = true;
+        vsel.append(opt);
+      }
+      $("obVoiceStyle").value = data.voice?.style || "Warm, curious, lively conversational pace";
+      $("obProfile").value =
+        data.learner_profile ||
+        "- **Best entry points:** Interactive tinkering, visual intuition, and building real things.\n- **Metaphor anchors:** (Add passions & hobbies this learner loves.)";
+      $("obNudge").value = "";
+
+      renderObStarterGrid();
+      obStep = 1;
+      renderObStep();
+      $("guideOverlay").style.display = "none";
+      $("onboardOverlay").style.display = "flex";
     }
 
     async function connect() {
@@ -965,10 +1724,10 @@
       try {
         const state = await api("/api/state");
         if (state.instance) {
-          companionName = state.instance.companion || "Kukai";
+          companionName = state.instance.companion || "Kūkai";
           document.title = `${companionName} Studio`;
           $("brandTitle").textContent = companionName;
-          $("msgInput").placeholder = `Ask ${companionName} anything... (Enter to send)`;
+          $("msgInput").placeholder = `Ask ${companionName} anything... (Enter to send, Space to talk)`;
           const sel = $("senderSel");
           sel.innerHTML = "";
           const learnerOpt = document.createElement("option");
@@ -984,6 +1743,7 @@
           }
         }
         const isGuide = state.role === "guide";
+        currentRole = state.role;
         $("senderSel").style.display = isGuide && $("senderSel").options.length > 1 ? "" : "none";
         $("guideBtn").style.display = isGuide ? "" : "none";
 
@@ -1001,6 +1761,9 @@
           renderStage();
         }
         $("tokensPill").textContent = `${Math.round((state.session?.context_tokens || 0) / 1000)}k / ${Math.round((state.session?.max_context || 120000) / 1000)}k tok`;
+        if (isGuide && state.onboarded === false) {
+          void openOnboardingWizard(true);
+        }
       } catch {
         return;
       }
@@ -1079,6 +1842,184 @@
     };
     $("guideBtn").onclick = () => void openGuideDrawer();
     $("closeGuideBtn").onclick = () => ($("guideOverlay").style.display = "none");
+    $("reopenOnboardBtn").onclick = () => void openOnboardingWizard(true);
+    $("detectTzBtn").onclick = () => {
+      $("timezoneInput").value = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    };
+    $("saveGuardrailsBtn").onclick = async () => {
+      const res = await api("/api/guide/guardrails", {
+        method: "POST",
+        body: JSON.stringify({
+          daily_minutes: Number($("dailyMinInput").value || 0),
+          quiet_hours: $("quietHoursInput").value.trim(),
+          timezone: $("timezoneInput").value.trim(),
+          kid_safe: $("kidSafeInput").checked,
+        }),
+      });
+      if (res.ok) {
+        const lim = res.guardrails?.daily_minutes ? ` / ${res.guardrails.daily_minutes}` : "";
+        $("todayMinBadge").textContent = `Today: ${res.today_minutes ?? 0}${lim} min`;
+        $("saveGuardrailsBtn").textContent = "Saved!";
+        setTimeout(() => ($("saveGuardrailsBtn").textContent = "Save Guardrails"), 1400);
+      } else {
+        alert(res.error || "Could not save guardrails");
+      }
+    };
+    $("saveModelBtn").onclick = async () => {
+      const res = await api("/api/guide/model", {
+        method: "POST",
+        body: JSON.stringify({
+          model: $("mainModelInput").value.trim(),
+          effort: $("mainEffortSel").value,
+          builder_model: $("builderModelInput").value.trim(),
+          builder_effort: $("builderEffortSel").value,
+        }),
+      });
+      if (res.ok) {
+        $("saveModelBtn").textContent = "Saved!";
+        setTimeout(() => ($("saveModelBtn").textContent = "Save Models"), 1400);
+      } else {
+        alert(res.error || "Could not save models");
+      }
+    };
+    $("copyLearnerLinkBtn").onclick = () => {
+      const links = buildSetupLinks(cachedLearnerToken);
+      void copyWithFlash($("copyLearnerLinkBtn"), links.link, "Copy link");
+    };
+    $("copyOmarchyCmdBtn").onclick = () => {
+      const links = buildSetupLinks(cachedLearnerToken);
+      void copyWithFlash($("copyOmarchyCmdBtn"), links.cmd, "Copy");
+    };
+
+    // Onboarding wizard handlers
+    $("obCloseBtn").onclick = () => ($("onboardOverlay").style.display = "none");
+    $("obDetectTzBtn").onclick = () => {
+      $("obTimezone").value = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    };
+    $("obBackBtn").onclick = () => {
+      if (obStep > 1 && obStep <= 3) {
+        obStep -= 1;
+        renderObStep();
+      }
+    };
+    $("obNextBtn").onclick = () => {
+      if (obStep === 1 && !$("obLearnerName").value.trim()) {
+        $("obError").textContent = "Please enter the learner's name to continue.";
+        $("obError").style.display = "";
+        return;
+      }
+      if (obStep < 3) {
+        obStep += 1;
+        renderObStep();
+      }
+    };
+    $("obAddCustomStreamBtn").onclick = () => {
+      const v = $("obCustomStreamInput").value.trim();
+      if (!v) return;
+      obCustomStreams.push(v);
+      $("obCustomStreamInput").value = "";
+      renderObStarterGrid();
+    };
+    $("obCustomStreamInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        $("obAddCustomStreamBtn").click();
+      }
+    });
+    $("obTestVoiceBtn").onclick = async () => {
+      $("obTestVoiceBtn").textContent = "Playing...";
+      try {
+        const name = $("obCompanion").value.trim() || "Kūkai";
+        const res = await fetch("/api/speak", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: "Bearer " + token },
+          body: JSON.stringify({
+            text: `Hi! I'm ${name}, ready to build and explore with you.`,
+            voice: $("obVoiceSel").value,
+            voice_style: $("obVoiceStyle").value,
+          }),
+        });
+        if (res.ok) {
+          const url = URL.createObjectURL(await res.blob());
+          const audio = new Audio(url);
+          audio.onended = () => URL.revokeObjectURL(url);
+          await audio.play();
+        }
+      } finally {
+        $("obTestVoiceBtn").textContent = "Test Voice";
+      }
+    };
+    $("obFinishBtn").onclick = async () => {
+      $("obFinishBtn").textContent = "Setting up...";
+      $("obFinishBtn").disabled = true;
+      $("obError").style.display = "none";
+      const starter_streams = [
+        ...STARTER_STREAMS.filter((s) => obSelectedStarters.has(s.id)).map((s) => ({
+          id: s.id,
+          title: s.title,
+          emoji: s.emoji,
+          plan: s.plan,
+          sprouts: s.sprouts,
+        })),
+        ...obCustomStreams.map((title) => ({
+          title,
+          emoji: "✨",
+          sprouts: [`Start exploring ${title} with a hands-on toy or question`],
+        })),
+      ];
+      try {
+        const res = await api("/api/guide/onboard", {
+          method: "POST",
+          body: JSON.stringify({
+            companion_name: $("obCompanion").value.trim() || "Kūkai",
+            learner_name: $("obLearnerName").value.trim() || "Explorer",
+            learner_age: $("obAge").value ? Number($("obAge").value) : undefined,
+            languages: $("obLangs").value,
+            guide_name: $("obGuideName").value.trim() || "Guide",
+            guide_role: $("obGuideRole").value,
+            daily_minutes: Number($("obDailyMin").value || 0),
+            quiet_hours: $("obQuietHours").value.trim(),
+            timezone: $("obTimezone").value.trim() || "UTC",
+            kid_safe: $("obKidSafe").checked,
+            preset: obSelectedPreset,
+            voice: $("obVoiceSel").value,
+            voice_style: $("obVoiceStyle").value.trim(),
+            learner_profile: $("obProfile").value.trim(),
+            starter_streams,
+            nudge_seed: $("obNudge").value.trim(),
+          }),
+        });
+        if (!res.ok) {
+          $("obError").textContent = res.error || "Setup failed.";
+          $("obError").style.display = "";
+          return;
+        }
+        companionName = res.config?.companion?.name || companionName;
+        const links = buildSetupLinks(cachedLearnerToken);
+        $("obDoneLinkCode").textContent = links.link;
+        $("obDoneOmarchyCode").textContent = links.cmd;
+        obStep = 4;
+        renderObStep();
+      } catch (err) {
+        $("obError").textContent = String(err.message || err);
+        $("obError").style.display = "";
+      } finally {
+        $("obFinishBtn").textContent = "Finish Setup";
+        $("obFinishBtn").disabled = false;
+      }
+    };
+    $("obDoneCopyLinkBtn").onclick = () => {
+      const links = buildSetupLinks(cachedLearnerToken);
+      void copyWithFlash($("obDoneCopyLinkBtn"), links.link, "Copy link");
+    };
+    $("obDoneCopyOmarchyBtn").onclick = () => {
+      const links = buildSetupLinks(cachedLearnerToken);
+      void copyWithFlash($("obDoneCopyOmarchyBtn"), links.cmd, "Copy");
+    };
+    $("obOpenStudioBtn").onclick = () => {
+      $("onboardOverlay").style.display = "none";
+      void connect();
+    };
     $("addNudgeBtn").onclick = async () => {
       const seed = $("nudgeInput").value.trim();
       if (!seed) return;
@@ -1160,10 +2101,27 @@
       syncVoiceBtn();
     };
     $("micBtn").onclick = () => void toggleMic();
+    $("focusMicBtn").onclick = () => void toggleMic();
+    $("expandCanvasBtn").onclick = () => setFocusMode(!document.body.classList.contains("canvas-focus"));
+    $("focusExitBtn").onclick = () => setFocusMode(false);
     $("stopBtn").onclick = () => {
       stopSpeech();
       api("/api/stop", { method: "POST" });
     };
+    // Laptop-friendly keyboard shortcut: Space toggles mic when not typing or in a modal
+    document.addEventListener("keydown", (e) => {
+      if (e.code !== "Space" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.tagName === "BUTTON" || t.isContentEditable)) return;
+      if ($("authOverlay").style.display === "flex" || $("guideOverlay").style.display === "flex" || $("onboardOverlay").style.display === "flex") return;
+      e.preventDefault();
+      void toggleMic();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && document.body.classList.contains("canvas-focus")) {
+        setFocusMode(false);
+      }
+    });
     $("resetBtn").onclick = async () => {
       await api("/api/session/reset", { method: "POST" });
       $("tokensPill").textContent = "0 tok";
