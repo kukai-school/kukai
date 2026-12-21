@@ -75,9 +75,37 @@
       padding: 0 14px;
       border-bottom: 1px solid var(--border);
       background: var(--surface);
-      gap: 10px;
+      gap: 8px;
+      min-width: 0;
     }
-    header .left, header .right { display: flex; align-items: center; gap: 8px; }
+    header .left, header .right { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .menu-wrap { position: relative; }
+    .menu-pop {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      min-width: 168px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .menu-pop.open { display: flex; }
+    .menu-pop button {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+    }
+    .menu-pop button:hover { background: var(--surface-2); }
     .brand-wrap { display: flex; align-items: center; gap: 9px; }
     .brand-mark { width: 28px; height: 28px; display: block; flex-shrink: 0; }
     .brand { font-weight: 700; letter-spacing: -0.02em; font-size: 16px; }
@@ -146,11 +174,20 @@
       display: grid;
       grid-template-columns: 1.35fr 1fr;
       min-height: 0;
+      min-width: 0;
     }
     @media (max-width: 860px) {
       main { grid-template-columns: 1fr; grid-template-rows: 46% 54%; }
       .stage { border-right: 0; border-bottom: 1px solid var(--border); }
       .pill.mono { display: none; }
+    }
+    @media (max-width: 600px) {
+      header { padding: 0 10px; }
+      .brand { font-size: 15px; }
+      .pill { max-width: 140px; padding: 4px 9px; font-size: 12px; }
+      .hide-mobile { display: none; }
+      .empty-stage { padding: 18px 14px; }
+      .empty-stage h2 { font-size: 16px; }
     }
 
     .stage {
@@ -211,14 +248,17 @@
     .empty-stage {
       color: var(--muted);
       text-align: center;
-      max-width: 460px;
+      max-width: min(460px, calc(100% - 24px));
       line-height: 1.55;
       font-size: 14px;
-      padding: 28px 24px;
+      padding: 26px 22px;
+      margin: 12px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
       box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+      max-height: calc(100% - 24px);
+      overflow-y: auto;
     }
     .empty-stage h2 {
       margin: 10px 0 6px;
@@ -469,6 +509,7 @@
       display: grid;
       grid-template-rows: 1fr auto;
       min-height: 0;
+      min-width: 0;
       background: var(--bg);
     }
     .messages {
@@ -583,6 +624,7 @@
     }
     .composer textarea {
       flex: 1;
+      min-width: 0;
       resize: none;
       background: var(--surface-2);
       color: var(--text);
@@ -653,12 +695,17 @@
       <span id="tokensPill" class="pill mono" style="display:none">0 tok</span>
     </div>
     <div class="right">
-      <button id="themeToggleBtn" class="icon-btn" title="Switch Light / Dark theme">☾</button>
-      <button id="guideBtn" style="display:none">Guide</button>
-      <button id="voiceToggleBtn" title="Auto-play spoken replies">Voice: ON</button>
       <button id="stopBtn" class="danger" style="display:none">Stop</button>
-      <button id="resetBtn">New chat</button>
-      <button id="logoutBtn" title="Update API Token">Token</button>
+      <button id="voiceToggleBtn" title="Auto-play spoken replies">🔊 <span class="hide-mobile">Voice: ON</span></button>
+      <button id="themeToggleBtn" class="icon-btn" title="Switch Light / Dark theme">☾</button>
+      <button id="guideBtn" style="display:none" title="Settings & Philosophy">⚙ <span class="hide-mobile">Settings</span></button>
+      <div class="menu-wrap">
+        <button id="moreMenuBtn" class="icon-btn" title="More actions" aria-haspopup="true" aria-expanded="false">⋯</button>
+        <div id="moreMenuPop" class="menu-pop" role="menu">
+          <button id="resetBtn" type="button" role="menuitem">New chat</button>
+          <button id="logoutBtn" type="button" role="menuitem">Switch token</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -965,7 +1012,7 @@
     };
 
     function syncVoiceBtn() {
-      $("voiceToggleBtn").textContent = voiceEnabled ? "Voice: ON" : "Voice: OFF";
+      $("voiceToggleBtn").innerHTML = voiceEnabled ? '🔊 <span class="hide-mobile">Voice: ON</span>' : '🔇 <span class="hide-mobile">Voice: OFF</span>';
     }
     syncVoiceBtn();
 
@@ -1677,7 +1724,7 @@
         currentRole = state.role;
         isSolo = Boolean(state.solo);
         $("senderSel").style.display = isGuide && !isSolo && $("senderSel").options.length > 1 ? "" : "none";
-        $("guideBtn").textContent = isSolo ? "Settings" : "Guide";
+        $("guideBtn").innerHTML = `⚙ <span class="hide-mobile">${isSolo ? "Settings" : "Guide"}</span>`;
         $("guideBtn").style.display = isGuide ? "" : "none";
 
         $("messages").innerHTML = "";
@@ -1789,6 +1836,15 @@
       $("authOverlay").style.display = "flex";
     };
     $("guideBtn").onclick = () => void openGuideDrawer();
+    $("moreMenuBtn").onclick = (e) => {
+      e.stopPropagation();
+      const open = $("moreMenuPop").classList.toggle("open");
+      $("moreMenuBtn").setAttribute("aria-expanded", String(open));
+    };
+    document.addEventListener("click", () => {
+      $("moreMenuPop").classList.remove("open");
+      $("moreMenuBtn").setAttribute("aria-expanded", "false");
+    });
     $("closeGuideBtn").onclick = () => ($("guideOverlay").style.display = "none");
     $("guideOverlay").onclick = (e) => {
       if (e.target === $("guideOverlay")) $("guideOverlay").style.display = "none";
