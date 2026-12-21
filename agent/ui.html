@@ -186,8 +186,11 @@
       .brand { font-size: 15px; }
       .pill { max-width: 140px; padding: 4px 9px; font-size: 12px; }
       .hide-mobile { display: none; }
-      .empty-stage { padding: 18px 14px; }
-      .empty-stage h2 { font-size: 16px; }
+      .empty-stage { padding: 14px 14px; margin: 8px; max-height: calc(100% - 16px); font-size: 13px; line-height: 1.4; }
+      .empty-stage svg { width: 30px; height: 30px; }
+      .empty-stage h2 { font-size: 15px; margin: 6px 0 4px; }
+      .starter-chips { gap: 6px; margin-top: 10px; }
+      .starter-chip { font-size: 12px; padding: 5px 10px; }
     }
 
     .stage {
@@ -259,7 +262,9 @@
       box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
       max-height: calc(100% - 24px);
       overflow-y: auto;
+      scrollbar-width: none;
     }
+    .empty-stage::-webkit-scrollbar { display: none; }
     .empty-stage h2 {
       margin: 10px 0 6px;
       font-size: 18px;
@@ -632,10 +637,15 @@
       border-radius: 10px;
       padding: 10px 12px;
       font-size: 14px;
+      line-height: 1.35;
       font-family: inherit;
+      height: 42px;
       min-height: 42px;
       max-height: 140px;
+      overflow-y: hidden;
+      scrollbar-width: none;
     }
+    .composer textarea::-webkit-scrollbar { display: none; }
 
     /* Overlays & Guide Studio Drawer */
     .overlay {
@@ -740,7 +750,7 @@
       <form id="chatForm" class="composer">
         <select id="senderSel" title="Who is messaging" style="display:none"></select>
         <button type="button" id="micBtn" class="voice-orb" title="Click or press Space to talk">🎙</button>
-        <textarea id="msgInput" rows="1" placeholder="Ask anything... (Enter to send, Space to talk)"></textarea>
+        <textarea id="msgInput" rows="1" placeholder="Ask anything..."></textarea>
         <button type="submit" class="primary" style="height:42px; padding:0 16px;">Send</button>
       </form>
     </section>
@@ -1705,7 +1715,7 @@
           companionName = state.instance.companion || "Kūkai";
           document.title = `${companionName} Studio`;
           $("brandTitle").textContent = companionName;
-          $("msgInput").placeholder = `Ask ${companionName} anything... (Enter to send, Space to talk)`;
+          $("msgInput").placeholder = `Ask ${companionName} anything...`;
           const sel = $("senderSel");
           sel.innerHTML = "";
           const learnerOpt = document.createElement("option");
@@ -2017,6 +2027,13 @@
       $("copyShareBtn").textContent = "Copied!";
       setTimeout(() => ($("copyShareBtn").textContent = "Copy share link"), 1500);
     };
+    $("msgInput").addEventListener("input", () => {
+      const ta = $("msgInput");
+      ta.style.height = "42px";
+      const next = Math.min(ta.scrollHeight, 140);
+      ta.style.height = next + "px";
+      ta.style.overflowY = ta.scrollHeight > 140 ? "auto" : "hidden";
+    });
     $("chatForm").onsubmit = async (e) => {
       e.preventDefault();
       const message = $("msgInput").value.trim();
