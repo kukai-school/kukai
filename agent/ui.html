@@ -83,18 +83,40 @@
     .brand { font-weight: 700; letter-spacing: -0.02em; font-size: 16px; }
 
     .pill {
-      font-size: 12px;
-      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      padding: 5px 11px;
       border-radius: 999px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--muted);
       white-space: nowrap;
       font-weight: 500;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
     }
-    .pill.live { color: var(--mint); border-color: color-mix(in srgb, var(--mint) 40%, var(--border)); }
-    .pill.busy { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .pill.live { color: var(--text); border-color: color-mix(in srgb, var(--mint) 42%, var(--border)); background: color-mix(in srgb, var(--mint) 8%, var(--surface)); }
+    .pill.live .status-dot { background: var(--mint); }
+    .pill.busy { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); background: var(--accent-soft); font-weight: 600; }
+    .pill.busy .status-dot { background: var(--accent); animation: kukaiPulse 1.2s ease-in-out infinite; }
+    .pill.listening { color: var(--coral); border-color: color-mix(in srgb, var(--coral) 50%, var(--border)); background: color-mix(in srgb, var(--coral) 10%, var(--surface)); font-weight: 600; }
+    .pill.listening .status-dot { background: var(--coral); animation: kukaiPulse 0.9s ease-in-out infinite; }
     .pill.mono { font-family: var(--font-mono); font-size: 11px; opacity: 0.72; }
+    @keyframes kukaiPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.45; }
+    }
 
     button {
       font-family: var(--font-sans);
@@ -157,16 +179,75 @@
       overflow: hidden;
       min-height: 0;
     }
-    .stage-body.scroll { display: block; overflow-y: auto; padding: 16px; }
+    .stage-progress {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      z-index: 15;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .stage-progress.active { opacity: 1; }
+    .stage-progress::after {
+      content: "";
+      display: block;
+      width: 42%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--marigold), var(--coral));
+      border-radius: 999px;
+      animation: stageSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    @keyframes stageSlide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
+    }
+    .stage-body.scroll { display: block; overflow-y: auto; padding: 18px; }
     .stage-body iframe { width: 100%; height: 100%; border: 0; background: #ffffff; }
     .stage-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .empty-stage {
       color: var(--muted);
       text-align: center;
-      max-width: 390px;
+      max-width: 460px;
       line-height: 1.55;
       font-size: 14px;
-      padding: 20px;
+      padding: 28px 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+    }
+    .empty-stage h2 {
+      margin: 10px 0 6px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .starter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .starter-chip {
+      font-size: 12.5px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+    .starter-chip:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: translateY(-1px);
     }
 
     /* Atlas: Learning Streams & Knowledge Constellation */
@@ -399,9 +480,9 @@
     }
     .msg {
       max-width: 90%;
-      padding: 10px 14px;
-      border-radius: 12px;
-      line-height: 1.52;
+      padding: 11px 15px;
+      border-radius: 14px;
+      line-height: 1.54;
       font-size: 14px;
       white-space: pre-wrap;
       word-break: break-word;
@@ -415,10 +496,53 @@
       background: color-mix(in srgb, var(--surface-2) 85%, transparent);
     }
     .msg.user .body code { background: rgba(255, 255, 255, 0.18); }
-    .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); }
-    .msg.user .meta { color: rgba(255, 255, 255, 0.78); }
-    .msg.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
-    .msg .meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 3px rgba(37, 99, 235, 0.18); }
+    .msg.user .meta { color: rgba(255, 255, 255, 0.80); }
+    .msg.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03); }
+    .msg .meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+
+    /* Live working card in chat */
+    .working-card {
+      align-self: flex-start;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      max-width: 90%;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.07);
+    }
+    .working-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .working-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      animation: dotBounce 1.1s ease-in-out infinite;
+    }
+    .working-dots span:nth-child(1) { background: var(--accent); animation-delay: 0s; }
+    .working-dots span:nth-child(2) { background: var(--marigold); animation-delay: 0.16s; }
+    .working-dots span:nth-child(3) { background: var(--coral); animation-delay: 0.32s; }
+    @keyframes dotBounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+    .working-label { color: var(--text); }
+    .working-elapsed {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-left: 2px;
+    }
 
     .composer {
       border-top: 1px solid var(--border);
@@ -525,8 +649,8 @@
         </svg>
         <span id="brandTitle" class="brand">Kūkai</span>
       </div>
-      <span id="statusPill" class="pill">Connecting...</span>
-      <span id="tokensPill" class="pill mono">0 tok</span>
+      <span id="statusPill" class="pill"><span class="status-dot"></span><span id="statusText">Connecting...</span></span>
+      <span id="tokensPill" class="pill mono" style="display:none">0 tok</span>
     </div>
     <div class="right">
       <button id="themeToggleBtn" class="icon-btn" title="Switch Light / Dark theme">☾</button>
@@ -534,7 +658,7 @@
       <button id="voiceToggleBtn" title="Auto-play spoken replies">Voice: ON</button>
       <button id="stopBtn" class="danger" style="display:none">Stop</button>
       <button id="resetBtn">New chat</button>
-      <button id="logoutBtn">Token</button>
+      <button id="logoutBtn" title="Update API Token">Token</button>
     </div>
   </header>
 
@@ -554,6 +678,7 @@
         </div>
       </div>
       <div style="position:relative; min-height:0; display:flex; flex-direction:column;">
+        <div id="stageProgress" class="stage-progress" aria-hidden="true"></div>
         <div id="stageBody" class="stage-body" style="flex:1;"></div>
         <div class="focus-pill" aria-label="Fullscreen controls">
           <button type="button" id="focusMicBtn" class="voice-orb" title="Click or press Space to talk">🎙</button>
@@ -1031,18 +1156,71 @@
         mediaRecorder.start();
         syncMicButtons(true);
         startMicMeter(stream);
-        setStatus("Listening...", "busy");
+        setStatus("Listening...", "listening");
       } catch (err) {
         syncMicButtons(false);
         alert("Microphone access denied: " + err.message);
       }
     }
 
+    let workingCardEl = null;
+    let workingTimer = null;
+    let workingStartedAt = 0;
+
+    function formatStepLabel(stepType) {
+      const s = String(stepType || "").toLowerCase();
+      if (!s || s === "agent_thought" || s === "thought") return "Thinking...";
+      if (s.includes("search")) return "Searching the web...";
+      if (s.includes("write") || s.includes("edit") || s.includes("canvas")) return "Building on Canvas...";
+      if (s.includes("read") || s.includes("view") || s.includes("grep") || s.includes("find")) return "Looking something up...";
+      if (s.includes("command") || s.includes("exec") || s.includes("tool")) return "Working on it...";
+      return "Thinking...";
+    }
+
+    function startWorkingCard(label = "Thinking...") {
+      clearWorkingCard();
+      workingStartedAt = Date.now();
+      const card = document.createElement("div");
+      card.className = "working-card";
+      card.innerHTML = `<span class="working-dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="working-label"></span><span class="working-elapsed">0s</span>`;
+      card.querySelector(".working-label").textContent = label;
+      $("messages").append(card);
+      $("messages").scrollTop = $("messages").scrollHeight;
+      workingCardEl = card;
+      workingTimer = setInterval(() => {
+        if (!workingCardEl) return;
+        const sec = Math.floor((Date.now() - workingStartedAt) / 1000);
+        const el = workingCardEl.querySelector(".working-elapsed");
+        if (el) el.textContent = `${sec}s`;
+      }, 1000);
+    }
+
+    function updateWorkingCard(label) {
+      if (!workingCardEl) return;
+      const el = workingCardEl.querySelector(".working-label");
+      if (el && label) el.textContent = label;
+    }
+
+    function clearWorkingCard() {
+      if (workingTimer) {
+        clearInterval(workingTimer);
+        workingTimer = null;
+      }
+      if (workingCardEl) {
+        workingCardEl.remove();
+        workingCardEl = null;
+      }
+    }
+
     function setStatus(text, cls = "") {
       lastStatusText = text;
       const p = $("statusPill");
-      p.textContent = text;
+      const st = $("statusText");
+      if (st) st.textContent = text;
+      else p.textContent = text;
       p.className = "pill " + cls;
+      const sp = $("stageProgress");
+      if (sp) sp.classList.toggle("active", cls === "busy");
       const fs = $("focusStatus");
       if (fs) fs.textContent = text;
     }
@@ -1086,7 +1264,37 @@
 
         if (!c || c.kind === "empty") {
           setFocusMode(false);
-          body.innerHTML = `<div class="empty-stage">Ask <strong>${escapeHtml(companionName)}</strong> anything, or open <strong>Atlas</strong> to explore your Learning Streams and Fog-of-War Frontier Sprouts.</div>`;
+          const sprouts = [];
+          for (const st of currentGraph?.streams || []) {
+            for (const n of st.nodes || []) {
+              if (n.status === "frontier" && n.title) sprouts.push(n.title);
+            }
+          }
+          const chips = sprouts.length
+            ? sprouts.slice(0, 3)
+            : [
+                "Why do planets orbit instead of falling?",
+                "Let's build an orbit dodger game",
+                "Explore 17th-century Spanish art",
+              ];
+          body.innerHTML = `
+            <div class="empty-stage">
+              <svg width="40" height="40" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <rect width="64" height="64" rx="14" fill="var(--logo-bg)"/>
+                <rect x="11" y="9" width="11.5" height="46" fill="var(--logo-stem)"/>
+                <polygon points="38.5,9 53,9 22.5,39.5 22.5,25" fill="var(--accent)"/>
+                <polygon points="30,32 53,55 38.5,55 22.75,39.25" fill="var(--marigold)"/>
+                <circle cx="40.5" cy="32" r="4" fill="var(--coral)"/>
+              </svg>
+              <h2>What are you curious about?</h2>
+              <div>Ask <strong>${escapeHtml(companionName)}</strong> anything by voice or text, or open <strong>Atlas</strong> to explore your Learning Streams.</div>
+              <div class="starter-chips">
+                ${chips.map((q) => `<button type="button" class="starter-chip" data-prompt="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join("")}
+              </div>
+            </div>`;
+          body.querySelectorAll(".starter-chip").forEach((btn) => {
+            btn.onclick = () => sendTurn(btn.dataset.prompt);
+          });
           return;
         }
         if (c.kind === "image" && c.url) {
@@ -1501,20 +1709,26 @@
           $("stopBtn").style.display = "";
           addMsg("user", ev.sender, ev.message);
           streamingRaw = "";
-          streamingEl = addMsg("bot", companionName, "");
+          streamingEl = null;
+          startWorkingCard("Thinking...");
         } else if (ev.type === "status") {
-          setStatus(ev.text || "Working...", "busy");
+          const label = ev.text || "Working...";
+          setStatus(label, "busy");
+          updateWorkingCard(label);
         } else if (ev.type === "speak") {
           if (ev.text) {
             setStatus(ev.text, "busy");
-            addMsg("bot", `${companionName} (working)`, ev.text);
+            updateWorkingCard(ev.text);
             speakText(ev.text);
           }
         } else if (ev.type === "step") {
           if (ev.state === "ACTIVE" && ev.step_type !== "agent_response") {
-            setStatus(`Working (${ev.step_type})...`, "busy");
+            const friendly = formatStepLabel(ev.step_type);
+            setStatus(friendly, "busy");
+            updateWorkingCard(friendly);
           }
         } else if (ev.type === "delta") {
+          clearWorkingCard();
           if (!streamingEl) {
             streamingRaw = "";
             streamingEl = addMsg("bot", companionName, "");
@@ -1531,6 +1745,7 @@
           currentGraph = ev.graph;
           if (activeTab === "atlas") renderStage();
         } else if (ev.type === "reply") {
+          clearWorkingCard();
           if (streamingEl) streamingEl.innerHTML = renderInlineMarkdown(ev.text);
           else if (ev.text) addMsg("bot", companionName, ev.text);
           streamingEl = null;
@@ -1545,12 +1760,15 @@
           }
           if (ev.text) void speakText(ev.text);
         } else if (ev.type === "stopped") {
+          clearWorkingCard();
           if (streamingEl && !streamingRaw) streamingEl.textContent = "(Stopped)";
+          else if (!streamingEl) addMsg("bot", companionName, "(Stopped)");
           streamingEl = null;
           streamingRaw = "";
           setStatus("Ready", "live");
           $("stopBtn").style.display = "none";
         } else if (ev.type === "error") {
+          clearWorkingCard();
           addMsg("bot", "Error", ev.error || "Something went wrong");
           streamingEl = null;
           streamingRaw = "";

@@ -511,6 +511,7 @@ const MIME: Record<string, string> = {
 	".jpg": "image/jpeg",
 	".jpeg": "image/jpeg",
 	".webp": "image/webp",
+	".avif": "image/avif",
 	".gif": "image/gif",
 	".ico": "image/x-icon",
 	".mp3": "audio/mpeg",
@@ -1245,6 +1246,7 @@ Bun.serve({
 				headers: {
 					"content-type": mimeFor(filePath),
 					"x-content-type-options": "nosniff",
+					"cache-control": "public, max-age=3600",
 					...CORS_HEADERS,
 				},
 			});
@@ -1259,6 +1261,7 @@ Bun.serve({
 				headers: {
 					"content-type": mimeFor(filePath),
 					"x-content-type-options": "nosniff",
+					"cache-control": "public, max-age=3600",
 					...CORS_HEADERS,
 				},
 			});

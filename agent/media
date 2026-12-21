@@ -1,0 +1,314 @@
+#!/usr/bin/env bun
+/**
+ * media — search the web for real images/diagrams and save them locally on the boxd VM
+ * so HTML canvases and shareable ~/public/<slug>/ creations can embed them reliably.
+ *
+ * Usage:
+ *   media search "<query>" [--limit 5]
+ *   media save <url-or-path> [--slug <project>] [--name <filename>] [--json]
+ */
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, extname, join } from "node:path";
+
+const STATE_DIR = process.env.KUKAI_STATE_DIR || join(process.env.HOME || "/home/boxd", "agent-state");
+const MEDIA_DIR = join(STATE_DIR, "media");
+const PUBLIC_DIR = process.env.KUKAI_PUBLIC_DIR || join(process.env.HOME || "/home/boxd", "public");
+const USER_AGENT = "KukaiLearningStudio/1.0 (https://kukai.school)";
+const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const ALLOWED_MIME: Record<string, string> = {
+	"image/png": "png",
+	"image/jpeg": "jpg",
+	"image/jpg": "jpg",
+	"image/webp": "webp",
+	"image/gif": "gif",
+	"image/svg+xml": "svg",
+	"image/avif": "avif",
+};
+
+interface SearchResult {
+	title: string;
+	url: string;
+	width: number | null;
+	height: number | null;
+	mime: string;
+	source: "wikipedia" | "commons";
+}
+
+function isPrivateHost(hostname: string): boolean {
+	const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+	if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h === "::1") return true;
+	if (/^(fe80|fc00|fd[0-9a-f]{2}):/i.test(h)) return true;
+	const ipv4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+	if (!ipv4) return false;
+	const [, a, b] = ipv4.map(Number);
+	if (a === 10 || a === 127 || a === 0) return true;
+	if (a === 169 && b === 254) return true;
+	if (a === 172 && b >= 16 && b <= 31) return true;
+	if (a === 192 && b === 168) return true;
+	return false;
+}
+
+function sniffImageExt(buf: Uint8Array, contentType: string): { ext: string; mime: string } | null {
+	const ct = contentType.split(";")[0].trim().toLowerCase();
+	if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+		return { ext: "png", mime: "image/png" };
+	}
+	if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+		return { ext: "jpg", mime: "image/jpeg" };
+	}
+	if (buf.length >= 6 && (new TextDecoder().decode(buf.slice(0, 6)) === "GIF87a" || new TextDecoder().decode(buf.slice(0, 6)) === "GIF89a")) {
+		return { ext: "gif", mime: "image/gif" };
+	}
+	if (buf.length >= 12 && new TextDecoder().decode(buf.slice(0, 4)) === "RIFF" && new TextDecoder().decode(buf.slice(8, 12)) === "WEBP") {
+		return { ext: "webp", mime: "image/webp" };
+	}
+	if (buf.length >= 12 && new TextDecoder().decode(buf.slice(4, 8)) === "ftyp" && new TextDecoder().decode(buf.slice(8, 12)) === "avif") {
+		return { ext: "avif", mime: "image/avif" };
+	}
+	const head = new TextDecoder().decode(buf.slice(0, Math.min(buf.length, 512))).trimStart();
+	if (ct === "image/svg+xml" || /^<svg[\s>]/i.test(head) || (/^<\?xml/i.test(head) && /<svg[\s>]/i.test(head))) {
+		return { ext: "svg", mime: "image/svg+xml" };
+	}
+	if (ALLOWED_MIME[ct]) {
+		return { ext: ALLOWED_MIME[ct], mime: ct };
+	}
+	return null;
+}
+
+async function searchWikipedia(query: string, limit: number): Promise<SearchResult[]> {
+	const params = new URLSearchParams({
+		action: "query",
+		generator: "search",
+		gsrsearch: query,
+		gsrlimit: String(limit),
+		prop: "pageimages",
+		piprop: "original|thumbnail",
+		pithumbsize: "1200",
+		format: "json",
+		origin: "*",
+	});
+	const res = await fetch(`https://en.wikipedia.org/w/api.php?${params}`, {
+		headers: { "user-agent": USER_AGENT },
+		signal: AbortSignal.timeout(10_000),
+	});
+	if (!res.ok) return [];
+	const data = (await res.json()) as any;
+	const pages = Object.values(data?.query?.pages || {}) as any[];
+	const results: SearchResult[] = [];
+	for (const p of pages) {
+		const img = p.thumbnail || p.original;
+		if (!img?.source) continue;
+		const w = typeof img.width === "number" ? img.width : null;
+		const h = typeof img.height === "number" ? img.height : null;
+		if (w !== null && w < 120) continue;
+		results.push({
+			title: String(p.title || query),
+			url: String(img.source),
+			width: w,
+			height: h,
+			mime: img.source.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg",
+			source: "wikipedia",
+		});
+	}
+	return results;
+}
+
+async function searchCommons(query: string, limit: number): Promise<SearchResult[]> {
+	const params = new URLSearchParams({
+		action: "query",
+		generator: "search",
+		gsrnamespace: "6",
+		gsrsearch: query,
+		gsrlimit: String(Math.min(limit * 2, 20)),
+		prop: "imageinfo",
+		iiprop: "url|size|mime",
+		iiurlwidth: "1200",
+		format: "json",
+		origin: "*",
+	});
+	const res = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`, {
+		headers: { "user-agent": USER_AGENT },
+		signal: AbortSignal.timeout(10_000),
+	});
+	if (!res.ok) return [];
+	const data = (await res.json()) as any;
+	const pages = Object.values(data?.query?.pages || {}) as any[];
+	const results: SearchResult[] = [];
+	for (const p of pages) {
+		const info = p.imageinfo?.[0];
+		if (!info) continue;
+		const mime = String(info.mime || "").toLowerCase();
+		if (!ALLOWED_MIME[mime]) continue;
+		const w = typeof info.thumbwidth === "number" ? info.thumbwidth : info.width ?? null;
+		const h = typeof info.thumbheight === "number" ? info.thumbheight : info.height ?? null;
+		if (mime !== "image/svg+xml" && w !== null && w < 150) continue;
+		const url = mime === "image/svg+xml" ? info.url : info.thumburl || info.url;
+		if (!url) continue;
+		results.push({
+			title: String(p.title || "").replace(/^File:/, ""),
+			url: String(url),
+			width: w,
+			height: h,
+			mime,
+			source: "commons",
+		});
+		if (results.length >= limit) break;
+	}
+	return results;
+}
+
+async function cmdSearch(args: string[]) {
+	let query = "";
+	let limit = 5;
+	for (let i = 0; i < args.length; i++) {
+		if (args[i] === "--limit" && args[i + 1]) {
+			limit = Math.max(1, Math.min(12, Number(args[++i]) || 5));
+		} else if (!query) {
+			query = args[i];
+		} else {
+			query += ` ${args[i]}`;
+		}
+	}
+	if (!query.trim()) {
+		console.error('Usage: media search "<query>" [--limit 5]');
+		process.exit(1);
+	}
+	const [wiki, commons] = await Promise.all([
+		searchWikipedia(query, limit).catch(() => []),
+		searchCommons(query, limit).catch(() => []),
+	]);
+	const seen = new Set<string>();
+	const merged: SearchResult[] = [];
+	for (const item of [...wiki, ...commons]) {
+		if (seen.has(item.url)) continue;
+		seen.add(item.url);
+		merged.push(item);
+		if (merged.length >= limit) break;
+	}
+	console.log(JSON.stringify(merged, null, 2));
+}
+
+function sanitizeBase(raw: string): string {
+	const cleaned = raw
+		.replace(/\.[^.]+$/, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9_-]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 48);
+	return cleaned || "image";
+}
+
+async function cmdSave(args: string[]) {
+	let source = "";
+	let slug = "";
+	let customName = "";
+	let asJson = false;
+
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		if (a === "--slug" && args[i + 1]) slug = args[++i];
+		else if (a === "--name" && args[i + 1]) customName = args[++i];
+		else if (a === "--json") asJson = true;
+		else if (!source) source = a;
+	}
+
+	if (!source) {
+		console.error("Usage: media save <url-or-path> [--slug <project>] [--name <filename>] [--json]");
+		process.exit(1);
+	}
+
+	let bytes: Uint8Array;
+	let contentType = "";
+	let rawBase = "image";
+
+	if (/^https?:\/\//i.test(source)) {
+		const parsed = new URL(source);
+		if (isPrivateHost(parsed.hostname)) {
+			console.error(`Refused private/local host: ${parsed.hostname}`);
+			process.exit(1);
+		}
+		rawBase = basename(parsed.pathname) || "image";
+		const res = await fetch(source, {
+			headers: { "user-agent": USER_AGENT, accept: "image/*,*/*;q=0.8" },
+			redirect: "follow",
+			signal: AbortSignal.timeout(20_000),
+		});
+		if (!res.ok) {
+			console.error(`Failed to fetch image (HTTP ${res.status}): ${source}`);
+			process.exit(1);
+		}
+		const finalUrl = new URL(res.url);
+		if (isPrivateHost(finalUrl.hostname)) {
+			console.error(`Refused redirect to private/local host: ${finalUrl.hostname}`);
+			process.exit(1);
+		}
+		contentType = res.headers.get("content-type") || "";
+		const lenHeader = Number(res.headers.get("content-length") || 0);
+		if (lenHeader > MAX_BYTES) {
+			console.error(`Image exceeds 10 MB limit (${lenHeader} bytes)`);
+			process.exit(1);
+		}
+		const ab = await res.arrayBuffer();
+		if (ab.byteLength > MAX_BYTES) {
+			console.error(`Image exceeds 10 MB limit (${ab.byteLength} bytes)`);
+			process.exit(1);
+		}
+		bytes = new Uint8Array(ab);
+	} else {
+		if (!existsSync(source)) {
+			console.error(`File not found: ${source}`);
+			process.exit(1);
+		}
+		rawBase = basename(source);
+		const ext = extname(source).toLowerCase().replace(".", "");
+		contentType = Object.entries(ALLOWED_MIME).find(([, e]) => e === ext)?.[0] || "";
+		bytes = new Uint8Array(readFileSync(source));
+	}
+
+	const detected = sniffImageExt(bytes, contentType);
+	if (!detected) {
+		console.error(`Not a supported image (content-type: "${contentType || "unknown"}", ${bytes.length} bytes)`);
+		process.exit(1);
+	}
+
+	const base = sanitizeBase(customName || rawBase);
+	const unique = customName ? `${base}.${detected.ext}` : `${base}-${Date.now().toString(36)}.${detected.ext}`;
+
+	let filePath: string;
+	let webUrl: string;
+
+	if (slug) {
+		const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
+		if (!cleanSlug) {
+			console.error("Invalid --slug");
+			process.exit(1);
+		}
+		const assetsDir = join(PUBLIC_DIR, cleanSlug, "assets");
+		mkdirSync(assetsDir, { recursive: true });
+		filePath = join(assetsDir, unique);
+		webUrl = `./assets/${unique}`;
+	} else {
+		mkdirSync(MEDIA_DIR, { recursive: true });
+		filePath = join(MEDIA_DIR, unique);
+		webUrl = `/api/media/${unique}`;
+	}
+
+	writeFileSync(filePath, bytes);
+	if (asJson) {
+		console.log(JSON.stringify({ url: webUrl, path: filePath, mime: detected.mime, bytes: bytes.length }));
+	} else {
+		console.log(webUrl);
+	}
+}
+
+const [cmd, ...rest] = process.argv.slice(2);
+if (cmd === "search") {
+	await cmdSearch(rest);
+} else if (cmd === "save") {
+	await cmdSave(rest);
+} else {
+	console.error('Usage:\n  media search "<query>" [--limit 5]\n  media save <url-or-path> [--slug <project>] [--name <filename>] [--json]');
+	process.exit(cmd === "-h" || cmd === "--help" ? 0 : 1);
+}

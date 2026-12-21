@@ -27,7 +27,7 @@ if [ "${#missing[@]}" -gt 0 ]; then
 	exit 1
 fi
 mkdir -p "$HOME/.local/bin" "$STATE/memory" "$STATE/media" "$STATE/canvas" "$STATE/streams" "$STATE/tools" "$HOME/public"
-for f in canvas imagine say shot builder stream recall reload kukai; do
+for f in canvas imagine media say shot builder stream recall reload kukai; do
 	[ -f "$AGENT/$f" ] && install -m 755 "$AGENT/$f" "$HOME/.local/bin/$f"
 done
 install -m 755 "$AGENT/run.sh" "$HOME/.local/bin/kukai-server"
