@@ -91,7 +91,7 @@ kukai update
     ├── graph.ts          # Learning Streams, Living Plans & Curiosity Atlas
     ├── reflect.ts        # Async post-session reflection & Guide Digest generator
     ├── ui.html           # Bauhaus Studio PWA (Canvas, Atlas, Workshop, Guide Drawer)
-    └── kukai, canvas, say, imagine, builder, shot, stream, recall, reload, setup.sh
+    └── kukai, canvas, say, imagine, media, builder, shot, stream, recall, reload, setup.sh
 
 ~/agent-state/            # Private instance state (never committed to git)
 ├── config.json           # Learner, guides, companion name, voice, languages

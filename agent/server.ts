@@ -7,7 +7,7 @@
 // All instance-specific state (config, philosophy, nudge seeds, knowledge graph, memory, logs) lives in ~/agent-state/.
 
 import { type Subprocess } from "bun";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -19,6 +19,13 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { extname, join, resolve } from "node:path";
+import {
+	type AuthRole,
+	buildAuthCookieHeader,
+	extractAuthToken,
+	resolveAuthRole,
+	safeEqual,
+} from "./auth.ts";
 import {
 	GEMINI_TTS_VOICES,
 	isInQuietHours,
@@ -209,23 +216,8 @@ function broadcast(event: Record<string, unknown>) {
 
 // ---------- auth helpers ----------
 
-type AuthRole = "guide" | "learner";
-
-function safeEqual(a: string, b: string): boolean {
-	if (!a || !b) return false;
-	const ba = Buffer.from(a);
-	const bb = Buffer.from(b);
-	if (ba.length !== bb.length) return false;
-	return timingSafeEqual(ba, bb);
-}
-
 function getAuthRole(req: Request, url: URL): AuthRole | null {
-	const auth = req.headers.get("authorization") ?? "";
-	const tok = auth.startsWith("Bearer ") ? auth.slice(7).trim() : (url.searchParams.get("token") ?? "");
-	if (!tok) return null;
-	if (safeEqual(tok, GUIDE_TOKEN)) return "guide";
-	if (safeEqual(tok, LEARNER_TOKEN)) return "learner";
-	return null;
+	return resolveAuthRole(extractAuthToken(req, url), GUIDE_TOKEN, LEARNER_TOKEN);
 }
 
 function isInternalAuthorized(req: Request, ip: string): boolean {
@@ -240,10 +232,10 @@ const CORS_HEADERS: Record<string, string> = {
 	"access-control-allow-methods": "GET, POST, OPTIONS",
 };
 
-function jsonRes(body: unknown, status = 200): Response {
+function jsonRes(body: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
 	return new Response(JSON.stringify(body), {
 		status,
-		headers: { "content-type": "application/json; charset=utf-8", ...CORS_HEADERS },
+		headers: { "content-type": "application/json; charset=utf-8", ...CORS_HEADERS, ...extraHeaders },
 	});
 }
 
@@ -894,39 +886,44 @@ Bun.serve({
 		if (url.pathname === "/api/state" && req.method === "GET") {
 			refreshConfigIfChanged();
 			const phil = readPhilosophy(STATE, REPO);
-			return jsonRes({
-				role,
-				solo: isSoloInstance(CONFIG),
-				instance: {
-					companion: CONFIG.companion.name,
-					learner: { id: CONFIG.learner.id, name: CONFIG.learner.name },
-					guides: CONFIG.guides,
-					primary_guide: activeGuide(),
+			const authToken = extractAuthToken(req, url);
+			return jsonRes(
+				{
+					role,
+					solo: isSoloInstance(CONFIG),
+					instance: {
+						companion: CONFIG.companion.name,
+						learner: { id: CONFIG.learner.id, name: CONFIG.learner.name },
+						guides: CONFIG.guides,
+						primary_guide: activeGuide(),
+					},
+					philosophy: {
+						preset: phil.preset,
+						presets: listPresets(REPO),
+					},
+					guardrails: {
+						daily_minutes: CONFIG.guardrails.daily_minutes,
+						quiet_hours: CONFIG.guardrails.quiet_hours,
+						timezone: CONFIG.guardrails.timezone,
+					},
+					graph: graphStore.get(),
+					model: activeMainModel(),
+					effort: activeMainEffort(),
+					busy,
+					queued: queue.length,
+					canvas: currentCanvas,
+					projects: listProjects(),
+					history: recentHistory(30),
+					session: {
+						active: Boolean(session.conversation_id),
+						turns: session.turns,
+						context_tokens: session.last_context_tokens,
+						max_context: MAX_CONTEXT,
+					},
 				},
-				philosophy: {
-					preset: phil.preset,
-					presets: listPresets(REPO),
-				},
-				guardrails: {
-					daily_minutes: CONFIG.guardrails.daily_minutes,
-					quiet_hours: CONFIG.guardrails.quiet_hours,
-					timezone: CONFIG.guardrails.timezone,
-				},
-				graph: graphStore.get(),
-				model: activeMainModel(),
-				effort: activeMainEffort(),
-				busy,
-				queued: queue.length,
-				canvas: currentCanvas,
-				projects: listProjects(),
-				history: recentHistory(30),
-				session: {
-					active: Boolean(session.conversation_id),
-					turns: session.turns,
-					context_tokens: session.last_context_tokens,
-					max_context: MAX_CONTEXT,
-				},
-			});
+				200,
+				{ "set-cookie": buildAuthCookieHeader(req, authToken) },
+			);
 		}
 
 		if (url.pathname === "/api/graph" && req.method === "GET") {
@@ -1242,11 +1239,13 @@ Bun.serve({
 			if (!name || name.startsWith(".") || name.includes("..")) return new Response("Forbidden", { status: 403 });
 			const filePath = join(CANVAS_DIR, name);
 			if (!existsSync(filePath)) return new Response("Not found", { status: 404 });
+			const authToken = extractAuthToken(req, url);
 			return new Response(Bun.file(filePath), {
 				headers: {
 					"content-type": mimeFor(filePath),
 					"x-content-type-options": "nosniff",
-					"cache-control": "public, max-age=3600",
+					"cache-control": "private, no-store",
+					"set-cookie": buildAuthCookieHeader(req, authToken),
 					...CORS_HEADERS,
 				},
 			});
@@ -1261,7 +1260,8 @@ Bun.serve({
 				headers: {
 					"content-type": mimeFor(filePath),
 					"x-content-type-options": "nosniff",
-					"cache-control": "public, max-age=3600",
+					"content-security-policy": "default-src 'none'; sandbox",
+					"cache-control": "private, no-cache",
 					...CORS_HEADERS,
 				},
 			});

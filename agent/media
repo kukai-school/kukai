@@ -37,17 +37,82 @@ interface SearchResult {
 }
 
 function isPrivateHost(hostname: string): boolean {
-	const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-	if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h === "::1") return true;
+	let h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+	if (h.startsWith("::ffff:")) {
+		const rest = h.slice(7);
+		const hexPair = rest.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+		if (hexPair) {
+			const hi = Number.parseInt(hexPair[1], 16);
+			const lo = Number.parseInt(hexPair[2], 16);
+			h = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+		} else {
+			h = rest;
+		}
+	}
+	if (
+		!h ||
+		h === "localhost" ||
+		h.endsWith(".localhost") ||
+		h.endsWith(".local") ||
+		h === "::" ||
+		h === "::1" ||
+		h === "0.0.0.0"
+	) {
+		return true;
+	}
 	if (/^(fe80|fc00|fd[0-9a-f]{2}):/i.test(h)) return true;
+	// Reject pure numeric (decimal), hex, or shorthand IPv4 hostnames (e.g. 2130706433, 0x7f000001, 127.1)
+	if (/^(0x[0-9a-f]+|\d+)$/i.test(h)) return true;
+	if (/^\d{1,3}(\.\d{1,3}){1,2}$/.test(h)) return true;
+	// Reject hex/octal dotted IPv4 forms
+	if (/^(0x[0-9a-f]+|0\d+)(\.(0x[0-9a-f]+|\d+)){1,3}$/i.test(h)) return true;
 	const ipv4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
 	if (!ipv4) return false;
-	const [, a, b] = ipv4.map(Number);
+	const parts = ipv4.slice(1).map((p) => Number(p));
+	if (parts.some((n) => n < 0 || n > 255)) return true;
+	const [a, b] = parts;
 	if (a === 10 || a === 127 || a === 0) return true;
 	if (a === 169 && b === 254) return true;
 	if (a === 172 && b >= 16 && b <= 31) return true;
 	if (a === 192 && b === 168) return true;
 	return false;
+}
+
+function inferMimeFromUrl(url: string): string {
+	const path = url.split(/[?#]/)[0].toLowerCase();
+	if (path.endsWith(".png")) return "image/png";
+	if (path.endsWith(".webp")) return "image/webp";
+	if (path.endsWith(".gif")) return "image/gif";
+	if (path.endsWith(".svg")) return "image/svg+xml";
+	if (path.endsWith(".avif")) return "image/avif";
+	return "image/jpeg";
+}
+
+async function fetchWithSafeRedirects(startUrl: string, maxHops = 5): Promise<Response> {
+	let current = startUrl;
+	for (let hop = 0; hop <= maxHops; hop++) {
+		const parsed = new URL(current);
+		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+			throw new Error(`Refused unsupported protocol: ${parsed.protocol}`);
+		}
+		if (isPrivateHost(parsed.hostname)) {
+			throw new Error(`Refused private/local host: ${parsed.hostname}`);
+		}
+		const res = await fetch(current, {
+			headers: { "user-agent": USER_AGENT, accept: "image/*,*/*;q=0.8" },
+			redirect: "manual",
+			signal: AbortSignal.timeout(20_000),
+		});
+		if (res.status >= 300 && res.status < 400) {
+			const loc = res.headers.get("location");
+			if (!loc) throw new Error(`Redirect (HTTP ${res.status}) missing Location header`);
+			if (hop === maxHops) throw new Error(`Too many redirects (>${maxHops})`);
+			current = new URL(loc, current).toString();
+			continue;
+		}
+		return res;
+	}
+	throw new Error(`Too many redirects (>${maxHops})`);
 }
 
 function sniffImageExt(buf: Uint8Array, contentType: string): { ext: string; mime: string } | null {
@@ -108,7 +173,7 @@ async function searchWikipedia(query: string, limit: number): Promise<SearchResu
 			url: String(img.source),
 			width: w,
 			height: h,
-			mime: img.source.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg",
+			mime: inferMimeFromUrl(String(img.source)),
 			source: "wikipedia",
 		});
 	}
@@ -229,19 +294,17 @@ async function cmdSave(args: string[]) {
 			console.error(`Refused private/local host: ${parsed.hostname}`);
 			process.exit(1);
 		}
-		rawBase = basename(parsed.pathname) || "image";
-		const res = await fetch(source, {
-			headers: { "user-agent": USER_AGENT, accept: "image/*,*/*;q=0.8" },
-			redirect: "follow",
-			signal: AbortSignal.timeout(20_000),
-		});
-		if (!res.ok) {
-			console.error(`Failed to fetch image (HTTP ${res.status}): ${source}`);
+		let res: Response;
+		try {
+			res = await fetchWithSafeRedirects(source);
+		} catch (e) {
+			console.error(String(e instanceof Error ? e.message : e));
 			process.exit(1);
 		}
-		const finalUrl = new URL(res.url);
-		if (isPrivateHost(finalUrl.hostname)) {
-			console.error(`Refused redirect to private/local host: ${finalUrl.hostname}`);
+		const finalUrl = new URL(res.url || source);
+		rawBase = basename(finalUrl.pathname) || basename(parsed.pathname) || "image";
+		if (!res.ok) {
+			console.error(`Failed to fetch image (HTTP ${res.status}): ${source}`);
 			process.exit(1);
 		}
 		contentType = res.headers.get("content-type") || "";
@@ -265,6 +328,10 @@ async function cmdSave(args: string[]) {
 		const ext = extname(source).toLowerCase().replace(".", "");
 		contentType = Object.entries(ALLOWED_MIME).find(([, e]) => e === ext)?.[0] || "";
 		bytes = new Uint8Array(readFileSync(source));
+		if (bytes.length > MAX_BYTES) {
+			console.error(`Image exceeds 10 MB limit (${bytes.length} bytes)`);
+			process.exit(1);
+		}
 	}
 
 	const detected = sniffImageExt(bytes, contentType);

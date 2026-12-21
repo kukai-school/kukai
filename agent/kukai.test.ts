@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { AUTH_COOKIE_NAME, buildAuthCookieHeader, extractAuthToken, resolveAuthRole } from "./auth.ts";
 import { isInQuietHours, isSoloInstance, isValidQuietHours, isValidTimezone, loadConfig, startOfLocalDayIso } from "./config.ts";
 import { KukaiDB } from "./db.ts";
 import { GraphStore } from "./graph.ts";
@@ -225,6 +226,153 @@ describe("KukaiDB", () => {
 			expect(mins).toBe(2);
 		} finally {
 			db.close();
+		}
+	});
+});
+
+describe("auth helpers", () => {
+	test("extractAuthToken prefers Bearer, then query token, then cookie without falling back on explicit invalid creds", () => {
+		const urlWithToken = new URL("https://example.test/api/state?token=query-tok");
+		const urlNoToken = new URL("https://example.test/api/media/a.png");
+
+		const bearerReq = new Request(urlWithToken, {
+			headers: {
+				authorization: "Bearer bearer-tok",
+				cookie: `${AUTH_COOKIE_NAME}=cookie-tok`,
+			},
+		});
+		expect(extractAuthToken(bearerReq, urlWithToken)).toBe("bearer-tok");
+
+		const invalidBearerReq = new Request(urlNoToken, {
+			headers: {
+				authorization: "Bearer ",
+				cookie: `${AUTH_COOKIE_NAME}=cookie-tok`,
+			},
+		});
+		expect(extractAuthToken(invalidBearerReq, urlNoToken)).toBe("");
+
+		const queryReq = new Request(urlWithToken, {
+			headers: { cookie: `${AUTH_COOKIE_NAME}=cookie-tok` },
+		});
+		expect(extractAuthToken(queryReq, urlWithToken)).toBe("query-tok");
+
+		const emptyQueryUrl = new URL("https://example.test/api/media/a.png?token=");
+		const emptyQueryReq = new Request(emptyQueryUrl, {
+			headers: { cookie: `${AUTH_COOKIE_NAME}=cookie-tok` },
+		});
+		expect(extractAuthToken(emptyQueryReq, emptyQueryUrl)).toBe("");
+
+		const cookieReq = new Request(urlNoToken, {
+			headers: { cookie: `other=1; ${AUTH_COOKIE_NAME}=cookie%2Btok` },
+		});
+		expect(extractAuthToken(cookieReq, urlNoToken)).toBe("cookie+tok");
+	});
+
+	test("resolveAuthRole distinguishes guide, learner, and invalid tokens", () => {
+		expect(resolveAuthRole("guide-secret", "guide-secret", "learner-secret")).toBe("guide");
+		expect(resolveAuthRole("learner-secret", "guide-secret", "learner-secret")).toBe("learner");
+		expect(resolveAuthRole("wrong", "guide-secret", "learner-secret")).toBeNull();
+		expect(resolveAuthRole("", "guide-secret", "learner-secret")).toBeNull();
+	});
+
+	test("buildAuthCookieHeader sets HttpOnly, SameSite=Lax, Path=/api/, and Secure for HTTPS", () => {
+		const httpReq = new Request("http://127.0.0.1:8787/api/state");
+		expect(buildAuthCookieHeader(httpReq, "tok/1+2")).toBe(
+			`${AUTH_COOKIE_NAME}=tok%2F1%2B2; HttpOnly; SameSite=Lax; Path=/api/`,
+		);
+
+		const httpsReq = new Request("https://api.example.test/api/state");
+		expect(buildAuthCookieHeader(httpsReq, "tok")).toBe(
+			`${AUTH_COOKIE_NAME}=tok; HttpOnly; SameSite=Lax; Path=/api/; Secure`,
+		);
+
+		const proxiedReq = new Request("http://127.0.0.1:8787/api/state", {
+			headers: { "x-forwarded-proto": "https" },
+		});
+		expect(buildAuthCookieHeader(proxiedReq, "tok")).toBe(
+			`${AUTH_COOKIE_NAME}=tok; HttpOnly; SameSite=Lax; Path=/api/; Secure`,
+		);
+	});
+});
+
+describe("media CLI", () => {
+	// 1x1 transparent PNG
+	const PNG_1X1 = Buffer.from(
+		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+		"base64",
+	);
+
+	function runMedia(args: string[], stateDir: string, publicDir: string) {
+		const proc = Bun.spawnSync(["bun", join(REPO, "agent", "media"), ...args], {
+			env: {
+				...process.env,
+				KUKAI_STATE_DIR: stateDir,
+				KUKAI_PUBLIC_DIR: publicDir,
+			},
+			stdout: "pipe",
+			stderr: "pipe",
+		});
+		return {
+			code: proc.exitCode,
+			stdout: proc.stdout.toString().trim(),
+			stderr: proc.stderr.toString().trim(),
+		};
+	}
+
+	test("saves valid local PNG to state media dir and returns /api/media path", () => {
+		const dir = makeTempDir();
+		const stateDir = join(dir, "state");
+		const publicDir = join(dir, "public");
+		const src = join(dir, "dot.png");
+		writeFileSync(src, PNG_1X1);
+
+		const res = runMedia(["save", src, "--name", "sample-dot"], stateDir, publicDir);
+		expect(res.code).toBe(0);
+		expect(res.stdout).toBe("/api/media/sample-dot.png");
+		expect(existsSync(join(stateDir, "media", "sample-dot.png"))).toBe(true);
+
+		const jsonRes = runMedia(["save", src, "--name", "sample-json", "--json"], stateDir, publicDir);
+		expect(jsonRes.code).toBe(0);
+		const parsed = JSON.parse(jsonRes.stdout);
+		expect(parsed.url).toBe("/api/media/sample-json.png");
+		expect(parsed.mime).toBe("image/png");
+		expect(parsed.bytes).toBe(PNG_1X1.length);
+	});
+
+	test("saves valid local PNG to public project assets with --slug", () => {
+		const dir = makeTempDir();
+		const stateDir = join(dir, "state");
+		const publicDir = join(dir, "public");
+		const src = join(dir, "sprite.png");
+		writeFileSync(src, PNG_1X1);
+
+		const res = runMedia(["save", src, "--slug", "demo", "--name", "hero"], stateDir, publicDir);
+		expect(res.code).toBe(0);
+		expect(res.stdout).toBe("./assets/hero.png");
+		expect(existsSync(join(publicDir, "demo", "assets", "hero.png"))).toBe(true);
+	});
+
+	test("rejects non-image files and private hosts", () => {
+		const dir = makeTempDir();
+		const stateDir = join(dir, "state");
+		const publicDir = join(dir, "public");
+		const txt = join(dir, "not-an-image.txt");
+		writeFileSync(txt, "hello world");
+
+		const badFile = runMedia(["save", txt], stateDir, publicDir);
+		expect(badFile.code).not.toBe(0);
+		expect(badFile.stderr).toContain("Not a supported image");
+
+		for (const url of [
+			"http://127.0.0.1/a.png",
+			"http://169.254.169.254/a.png",
+			"http://[::ffff:127.0.0.1]/a.png",
+			"http://0x7f000001/a.png",
+			"http://127.1/a.png",
+		]) {
+			const res = runMedia(["save", url], stateDir, publicDir);
+			expect(res.code).not.toBe(0);
+			expect(res.stderr).toContain("Refused private/local host");
 		}
 	});
 });

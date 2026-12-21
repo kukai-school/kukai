@@ -39,6 +39,13 @@ bun build "$AGENT/server.ts" --target=bun --outdir="$tmp" >/dev/null 2>"$tmp/err
 	cat "$tmp/err" >&2
 	exit 1
 }
+if [ -f "$AGENT/media" ]; then
+	bun build "$AGENT/media" --target=bun --outdir="$tmp/media-check" >/dev/null 2>"$tmp/err" || {
+		note "refused: media does not build"
+		cat "$tmp/err" >&2
+		exit 1
+	}
+fi
 
 # 2. Detach outside the service cgroup unless --now
 if [ "${1:-}" != --now ]; then
@@ -59,7 +66,7 @@ healthy() {
 	return 1
 }
 install_bins() {
-	for f in canvas imagine say shot builder stream recall reload kukai; do
+	for f in canvas imagine media say shot builder stream recall reload kukai; do
 		[ -f "$AGENT/$f" ] && install -m 755 "$AGENT/$f" "$HOME/.local/bin/$f"
 	done
 	install -m 755 "$AGENT/run.sh" "$HOME/.local/bin/kukai-server"

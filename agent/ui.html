@@ -1321,18 +1321,16 @@
 
         if (!c || c.kind === "empty") {
           setFocusMode(false);
-          const sprouts = [];
-          for (const st of currentGraph?.streams || []) {
-            for (const n of st.nodes || []) {
-              if (n.status === "frontier" && n.title) sprouts.push(n.title);
-            }
-          }
+          const sprouts = (currentGraph?.nodes || [])
+            .filter((n) => n.status === "frontier" && n.title)
+            .slice(0, 3)
+            .map((n) => ({ label: n.title, prompt: `Let's explore "${n.title}"!`, stream: n.stream_id || "" }));
           const chips = sprouts.length
-            ? sprouts.slice(0, 3)
+            ? sprouts
             : [
-                "Why do planets orbit instead of falling?",
-                "Let's build an orbit dodger game",
-                "Explore 17th-century Spanish art",
+                { label: "Why do planets orbit instead of falling?", prompt: "Why do planets orbit instead of falling?", stream: "" },
+                { label: "Let's build an orbit dodger game", prompt: "Let's build an orbit dodger game", stream: "" },
+                { label: "How do musical chords work?", prompt: "How do musical chords work?", stream: "" },
               ];
           body.innerHTML = `
             <div class="empty-stage">
@@ -1346,11 +1344,11 @@
               <h2>What are you curious about?</h2>
               <div>Ask <strong>${escapeHtml(companionName)}</strong> anything by voice or text, or open <strong>Atlas</strong> to explore your Learning Streams.</div>
               <div class="starter-chips">
-                ${chips.map((q) => `<button type="button" class="starter-chip" data-prompt="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join("")}
+                ${chips.map((q) => `<button type="button" class="starter-chip" data-prompt="${escapeHtml(q.prompt)}" data-stream="${escapeHtml(q.stream)}">${escapeHtml(q.label)}</button>`).join("")}
               </div>
             </div>`;
           body.querySelectorAll(".starter-chip").forEach((btn) => {
-            btn.onclick = () => sendTurn(btn.dataset.prompt);
+            btn.onclick = () => sendChat(btn.dataset.prompt, btn.dataset.stream || undefined);
           });
           return;
         }
@@ -1761,7 +1759,13 @@
       es.onerror = () => setStatus("Reconnecting...", "");
       es.onmessage = (e) => {
         const ev = JSON.parse(e.data);
-        if (ev.type === "turn_start") {
+        if (ev.type === "hello") {
+          if (ev.busy) {
+            setStatus("Working...", "busy");
+            $("stopBtn").style.display = "";
+            if (!workingCardEl && !streamingEl) startWorkingCard("Working...");
+          }
+        } else if (ev.type === "turn_start") {
           setStatus("Thinking...", "busy");
           $("stopBtn").style.display = "";
           addMsg("user", ev.sender, ev.message);
@@ -1771,19 +1775,24 @@
         } else if (ev.type === "status") {
           const label = ev.text || "Working...";
           setStatus(label, "busy");
-          updateWorkingCard(label);
+          if (!workingCardEl && !streamingEl) startWorkingCard(label);
+          else updateWorkingCard(label);
         } else if (ev.type === "speak") {
           if (ev.text) {
             setStatus(ev.text, "busy");
-            updateWorkingCard(ev.text);
+            if (!workingCardEl && !streamingEl) startWorkingCard(ev.text);
+            else updateWorkingCard(ev.text);
             speakText(ev.text);
           }
         } else if (ev.type === "step") {
           if (ev.state === "ACTIVE" && ev.step_type !== "agent_response") {
             const friendly = formatStepLabel(ev.step_type);
             setStatus(friendly, "busy");
-            updateWorkingCard(friendly);
+            if (!workingCardEl && !streamingEl) startWorkingCard(friendly);
+            else updateWorkingCard(friendly);
           }
+        } else if (ev.type === "session_reset") {
+          clearWorkingCard();
         } else if (ev.type === "delta") {
           clearWorkingCard();
           if (!streamingEl) {
@@ -1846,15 +1855,16 @@
       $("authOverlay").style.display = "flex";
     };
     $("guideBtn").onclick = () => void openGuideDrawer();
+    function closeMoreMenu() {
+      $("moreMenuPop").classList.remove("open");
+      $("moreMenuBtn").setAttribute("aria-expanded", "false");
+    }
     $("moreMenuBtn").onclick = (e) => {
       e.stopPropagation();
       const open = $("moreMenuPop").classList.toggle("open");
       $("moreMenuBtn").setAttribute("aria-expanded", String(open));
     };
-    document.addEventListener("click", () => {
-      $("moreMenuPop").classList.remove("open");
-      $("moreMenuBtn").setAttribute("aria-expanded", "false");
-    });
+    document.addEventListener("click", closeMoreMenu);
     $("closeGuideBtn").onclick = () => ($("guideOverlay").style.display = "none");
     $("guideOverlay").onclick = (e) => {
       if (e.target === $("guideOverlay")) $("guideOverlay").style.display = "none";
@@ -2005,17 +2015,22 @@
     });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
-      if ($("guideOverlay").style.display === "flex") {
+      if ($("moreMenuPop").classList.contains("open")) {
+        closeMoreMenu();
+      } else if ($("guideOverlay").style.display === "flex") {
         $("guideOverlay").style.display = "none";
       } else if (document.body.classList.contains("canvas-focus")) {
         setFocusMode(false);
       }
     });
-    $("msgInput").addEventListener("input", () => {
-      const el = $("msgInput");
-      el.style.height = "auto";
-      el.style.height = Math.min(el.scrollHeight, 140) + "px";
-    });
+    function resizeMsgInput() {
+      const ta = $("msgInput");
+      ta.style.height = "42px";
+      const next = Math.min(ta.scrollHeight, 140);
+      ta.style.height = next + "px";
+      ta.style.overflowY = ta.scrollHeight > 140 ? "auto" : "hidden";
+    }
+    $("msgInput").addEventListener("input", resizeMsgInput);
     $("resetBtn").onclick = async () => {
       await api("/api/session/reset", { method: "POST" });
       $("tokensPill").textContent = "0 tok";
@@ -2027,19 +2042,12 @@
       $("copyShareBtn").textContent = "Copied!";
       setTimeout(() => ($("copyShareBtn").textContent = "Copy share link"), 1500);
     };
-    $("msgInput").addEventListener("input", () => {
-      const ta = $("msgInput");
-      ta.style.height = "42px";
-      const next = Math.min(ta.scrollHeight, 140);
-      ta.style.height = next + "px";
-      ta.style.overflowY = ta.scrollHeight > 140 ? "auto" : "hidden";
-    });
     $("chatForm").onsubmit = async (e) => {
       e.preventDefault();
       const message = $("msgInput").value.trim();
       if (!message) return;
       $("msgInput").value = "";
-      $("msgInput").style.height = "auto";
+      resizeMsgInput();
       await sendChat(message);
     };
     $("msgInput").addEventListener("keydown", (e) => {
