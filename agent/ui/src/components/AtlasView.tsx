@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -112,14 +112,14 @@ function layoutGraph(
       type: "smoothstep",
       animated: false,
       style: isBridge
-        ? { stroke: "#8B5CF6", strokeWidth: 1.75, strokeDasharray: "5 4", opacity: 0.6 }
+        ? { stroke: "var(--coral)", strokeWidth: 1.75, strokeDasharray: "5 4", opacity: 0.75 }
         : {
             stroke: "var(--frontier-border)",
             strokeWidth: 1.5,
             strokeDasharray: isFrontier ? "4 4" : undefined,
           },
       label: isBridge ? "bridge" : undefined,
-      labelStyle: isBridge ? { fontSize: 10, fill: "#8B5CF6", fontWeight: 600 } : undefined,
+      labelStyle: isBridge ? { fontSize: 10, fill: "var(--coral)", fontWeight: 600 } : undefined,
     });
   });
 
@@ -146,6 +146,12 @@ export function AtlasView({
   const allStreams = graph?.streams || [];
   const activeStreams = allStreams.filter((s) => (s.status ?? "active") === "active");
   const restingStreams = allStreams.filter((s) => s.status === "resting");
+
+  useEffect(() => {
+    if (selectedStream !== "all" && !activeStreams.some((s) => s.id === selectedStream)) {
+      setSelectedStream("all");
+    }
+  }, [selectedStream, activeStreams]);
 
   const visibleStreamIds = useMemo(() => {
     if (selectedStream !== "all") return new Set([selectedStream]);
@@ -327,7 +333,7 @@ export function AtlasView({
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium cursor-pointer",
                   showBridges
-                    ? "border-[#8B5CF6]/40 bg-[#8B5CF6]/10 text-[#8B5CF6]"
+                    ? "border-[var(--coral)]/40 bg-[var(--coral)]/10 text-[var(--coral)]"
                     : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]",
                 )}
               >
@@ -339,6 +345,7 @@ export function AtlasView({
 
           <div className="h-[340px] sm:h-[400px] w-full bg-[var(--stage-bg)]">
             <ReactFlow
+              key={`${selectedStream}-${rfNodes.length}`}
               nodes={rfNodes}
               edges={rfEdges}
               nodeTypes={nodeTypes}

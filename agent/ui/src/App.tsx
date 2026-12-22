@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, Moon, MoreHorizontal, Settings, Square, Sun, Volume2, VolumeX } from "lucide-react";
 import {
+  ApiError,
   apiFetch,
   type CanvasState,
   type ChatMessage,
@@ -32,6 +33,14 @@ const THEME_KEY = "kukai_theme";
 type TabId = "canvas" | "atlas" | "workshop";
 type StatusTone = "idle" | "live" | "busy" | "listening";
 
+function pickAudioMime(): string {
+  if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return "";
+  for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]) {
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  }
+  return "";
+}
+
 export function App() {
   const [token, setToken] = useState<string>(() => {
     const urlTok = new URLSearchParams(window.location.search).get("token");
@@ -51,7 +60,10 @@ export function App() {
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
 
-  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => localStorage.getItem(VOICE_KEY) !== "0");
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem(VOICE_KEY);
+    return saved !== "0" && saved !== "off";
+  });
   const [page, setPage] = useState<"studio" | "settings">("studio");
   const [activeTab, setActiveTab] = useState<TabId>("canvas");
   const [focusMode, setFocusMode] = useState(false);
@@ -60,6 +72,7 @@ export function App() {
   const [role, setRole] = useState<Role>("learner");
   const [isSolo, setIsSolo] = useState(false);
   const [companionName, setCompanionName] = useState("Kūkai");
+  const [learnerId, setLearnerId] = useState("learner");
   const [learnerName, setLearnerName] = useState("Learner");
   const [guides, setGuides] = useState<Array<{ id: string; name: string; role: string }>>([]);
   const [senderId, setSenderId] = useState("learner");
@@ -89,14 +102,24 @@ export function App() {
   const [micRingPx, setMicRingPx] = useState(6);
 
   const latestCanvasStateRef = useRef<Record<string, unknown> | string | null>(null);
+  const activeTabRef = useRef<TabId>(activeTab);
+  activeTabRef.current = activeTab;
+  const companionNameRef = useRef(companionName);
+  companionNameRef.current = companionName;
+  const voiceEnabledRef = useRef(voiceEnabled);
+  voiceEnabledRef.current = voiceEnabled;
   const streamingIdRef = useRef<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speechQueueRef = useRef<string[]>([]);
+  const speakingNowRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recStreamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
   const statusRef = useRef(statusText);
   statusRef.current = statusText;
+  const workingLabelRef = useRef<string | null>(workingLabel);
+  workingLabelRef.current = workingLabel;
 
   // Apply theme to <html>
   useEffect(() => {
@@ -117,10 +140,75 @@ export function App() {
     return () => window.removeEventListener("message", handler);
   }, []);
 
+  const stopSpeech = useCallback(() => {
+    speechQueueRef.current.length = 0;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    speakingNowRef.current = false;
+  }, []);
+
+  const drainSpeechQueue = useCallback(async () => {
+    if (speakingNowRef.current || !voiceEnabledRef.current || speechQueueRef.current.length === 0) return;
+    speakingNowRef.current = true;
+    const text = speechQueueRef.current.shift()!;
+    try {
+      setStatusText("Speaking...");
+      setStatusTone("busy");
+      const res = await fetch("/api/speak", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ text }),
+      });
+      if (!res.ok) throw new Error("TTS failed");
+      const blob = await res.blob();
+      if (!voiceEnabledRef.current) return;
+      const url = URL.createObjectURL(blob);
+      await new Promise<void>((resolve) => {
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        const done = () => {
+          URL.revokeObjectURL(url);
+          if (audioRef.current === audio) audioRef.current = null;
+          resolve();
+        };
+        audio.onended = done;
+        audio.onerror = done;
+        audio.play().catch(done);
+      });
+    } catch {
+      // Ignore TTS playback failure so UI stays responsive
+    } finally {
+      speakingNowRef.current = false;
+      if (speechQueueRef.current.length > 0 && voiceEnabledRef.current) {
+        void drainSpeechQueue();
+      } else if (!workingLabelRef.current && !streamingIdRef.current && statusRef.current === "Speaking...") {
+        setStatusText("Ready");
+        setStatusTone("live");
+      }
+    }
+  }, [token]);
+
   const speakText = useCallback(
-    async (text: string, overrideVoice?: string, overrideStyle?: string) => {
-      if (!voiceEnabled && !overrideVoice) return;
-      if (!text.trim()) return;
+    (text: string) => {
+      if (!voiceEnabledRef.current || !text.trim() || document.hidden) return;
+      speechQueueRef.current.push(text);
+      void drainSpeechQueue();
+    },
+    [drainSpeechQueue],
+  );
+
+  const speakTextRef = useRef(speakText);
+  speakTextRef.current = speakText;
+
+  const previewVoice = useCallback(
+    async (voice: string, style?: string) => {
+      stopSpeech();
+      const text = `Hi! I'm ${companionNameRef.current}, ready to build and explore with you.`;
       try {
         const res = await fetch("/api/speak", {
           method: "POST",
@@ -130,35 +218,28 @@ export function App() {
           },
           body: JSON.stringify({
             text,
-            ...(overrideVoice ? { voice: overrideVoice } : {}),
-            ...(overrideStyle ? { style: overrideStyle } : {}),
+            voice,
+            ...(style !== undefined ? { voice_style: style } : {}),
           }),
         });
         if (!res.ok) return;
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
-        if (audioRef.current) {
-          audioRef.current.pause();
-          audioRef.current = null;
-        }
         const audio = new Audio(url);
         audioRef.current = audio;
-        setStatusText("Speaking...");
-        setStatusTone("busy");
-        audio.onended = () => {
+        const done = () => {
           URL.revokeObjectURL(url);
-          if (statusRef.current === "Speaking...") {
-            setStatusText("Ready");
-            setStatusTone("live");
-          }
+          if (audioRef.current === audio) audioRef.current = null;
         };
-        await audio.play().catch(() => {});
+        audio.onended = done;
+        audio.onerror = done;
+        await audio.play().catch(done);
       } catch {}
     },
-    [token, voiceEnabled],
+    [token, stopSpeech],
   );
 
-  // Connect state + SSE
+  // Connect state + SSE (never re-runs when toggling voice)
   useEffect(() => {
     if (!token) {
       setNeedsAuth(true);
@@ -174,21 +255,53 @@ export function App() {
         if (cancelled) return;
         setNeedsAuth(false);
         setRole(state.role);
-        setIsSolo(Boolean(state.is_solo));
-        setCompanionName(state.companion?.name || "Kūkai");
-        setLearnerName(state.learner?.name || "Learner");
-        setGuides(state.guides || []);
-        setCanvas(state.canvas || { kind: "empty", title: "" });
-        setGraph(state.graph || { version: 1, streams: [], nodes: [], edges: [], updated_at: "" });
+        setIsSolo(Boolean(state.solo));
+
+        const cName = state.instance?.companion || "Kūkai";
+        const lId = state.instance?.learner?.id || "learner";
+        const lName = state.instance?.learner?.name || "Learner";
+        setCompanionName(cName);
+        setLearnerId(lId);
+        setLearnerName(lName);
+        setSenderId(lId);
+        setGuides((state.instance?.guides || []).filter((g) => g.id !== lId));
+
+        const initialCanvas = state.canvas || { kind: "empty", title: "" };
+        const initialGraph = state.graph || { version: 1, streams: [], nodes: [], edges: [], updated_at: "" };
+        setCanvas(initialCanvas);
+        setGraph(initialGraph);
         setProjects(state.projects || []);
         setContextTokens(state.session?.context_tokens || 0);
         setMaxContextTokens(state.session?.max_context || 120000);
-        document.title = `${state.companion?.name || "Kūkai"} Studio`;
+        document.title = `${cName} Studio`;
+
+        const hydrated: ChatMessage[] = [];
+        (state.history || []).forEach((h, i) => {
+          hydrated.push({ id: `h-u-${i}`, role: "user", sender: h.sender || "You", text: h.message });
+          if (h.reply) {
+            hydrated.push({ id: `h-b-${i}`, role: "bot", sender: cName, text: h.reply });
+          }
+        });
+        setMessages(hydrated);
+
+        const hasActiveStream = (initialGraph.streams || []).some((s) => (s.status ?? "active") === "active");
+        if ((!initialCanvas || initialCanvas.kind === "empty") && hasActiveStream) {
+          setActiveTab("atlas");
+        }
+
+        if (state.busy) {
+          setStatusText("Working...");
+          setStatusTone("busy");
+          setWorkingLabel("Working...");
+          setWorkingStartedAt(Date.now());
+        }
 
         es = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
         es.onopen = () => {
-          setStatusText("Ready");
-          setStatusTone("live");
+          if (!workingLabelRef.current) {
+            setStatusText("Ready");
+            setStatusTone("live");
+          }
         };
         es.onerror = () => {
           setStatusText("Reconnecting...");
@@ -196,7 +309,16 @@ export function App() {
         };
         es.onmessage = (ev) => {
           const data = JSON.parse(ev.data);
-          if (data.type === "turn_start") {
+          if (data.type === "hello") {
+            if (data.busy) {
+              setStatusText("Working...");
+              setStatusTone("busy");
+              if (!workingLabelRef.current && !streamingIdRef.current) {
+                setWorkingLabel("Working...");
+                setWorkingStartedAt(Date.now());
+              }
+            }
+          } else if (data.type === "turn_start") {
             setStatusText("Thinking...");
             setStatusTone("busy");
             setWorkingLabel("Thinking...");
@@ -210,21 +332,34 @@ export function App() {
             const label = data.text || "Working...";
             setStatusText(label);
             setStatusTone("busy");
-            setWorkingLabel(label);
+            if (!streamingIdRef.current) {
+              setWorkingLabel(label);
+              setWorkingStartedAt((cur) => cur ?? Date.now());
+            }
           } else if (data.type === "speak") {
             if (data.text) {
               setStatusText(data.text);
               setStatusTone("busy");
-              setWorkingLabel(data.text);
-              void speakText(data.text);
+              if (!streamingIdRef.current) {
+                setWorkingLabel(data.text);
+                setWorkingStartedAt((cur) => cur ?? Date.now());
+              }
+              speakTextRef.current(data.text);
             }
           } else if (data.type === "step") {
             if (data.state === "ACTIVE" && data.step_type !== "agent_response") {
               const friendly = formatStepLabel(data.step_type);
               setStatusText(friendly);
               setStatusTone("busy");
-              setWorkingLabel(friendly);
+              if (!streamingIdRef.current) {
+                setWorkingLabel(friendly);
+                setWorkingStartedAt((cur) => cur ?? Date.now());
+              }
             }
+          } else if (data.type === "session_reset") {
+            setWorkingLabel(null);
+            setWorkingStartedAt(null);
+            streamingIdRef.current = null;
           } else if (data.type === "delta") {
             setWorkingLabel(null);
             setWorkingStartedAt(null);
@@ -233,7 +368,7 @@ export function App() {
               if (!sid) {
                 const newId = `b-${Date.now()}-${Math.random()}`;
                 streamingIdRef.current = newId;
-                return [...prev, { id: newId, role: "bot", sender: state.companion?.name || "Kūkai", text: data.text }];
+                return [...prev, { id: newId, role: "bot", sender: companionNameRef.current, text: data.text }];
               }
               return prev.map((m) => (m.id === sid ? { ...m, text: m.text + data.text } : m));
             });
@@ -252,9 +387,9 @@ export function App() {
             if (data.text) {
               setMessages((prev) => {
                 if (sid) return prev.map((m) => (m.id === sid ? { ...m, text: data.text } : m));
-                return [...prev, { id: `b-${Date.now()}`, role: "bot", sender: state.companion?.name || "Kūkai", text: data.text }];
+                return [...prev, { id: `b-${Date.now()}`, role: "bot", sender: companionNameRef.current, text: data.text }];
               });
-              void speakText(data.text);
+              speakTextRef.current(data.text);
             }
             setStatusText("Ready");
             setStatusTone("live");
@@ -264,7 +399,14 @@ export function App() {
           } else if (data.type === "stopped") {
             setWorkingLabel(null);
             setWorkingStartedAt(null);
+            const sid = streamingIdRef.current;
             streamingIdRef.current = null;
+            setMessages((prev) => {
+              if (!sid) {
+                return [...prev, { id: `s-${Date.now()}`, role: "bot", sender: companionNameRef.current, text: "(Stopped)" }];
+              }
+              return prev.map((m) => (m.id === sid && !m.text ? { ...m, text: "(Stopped)" } : m));
+            });
             setStatusText("Ready");
             setStatusTone("live");
           } else if (data.type === "error") {
@@ -289,7 +431,7 @@ export function App() {
       cancelled = true;
       if (es) es.close();
     };
-  }, [token, speakText]);
+  }, [token]);
 
   const sendChat = useCallback(
     async (text: string, streamId?: string) => {
@@ -299,16 +441,39 @@ export function App() {
           method: "POST",
           body: JSON.stringify({
             message: text.trim(),
-            sender: role === "guide" ? senderId : "learner",
+            ...(role === "guide" && !isSolo ? { sender: senderId } : {}),
             ...(streamId ? { stream: streamId } : {}),
-            ...(latestCanvasStateRef.current !== null ? { canvas_state: latestCanvasStateRef.current } : {}),
+            ...(activeTabRef.current === "canvas" && latestCanvasStateRef.current !== null
+              ? { canvas_state: latestCanvasStateRef.current }
+              : {}),
           }),
         });
       } catch (e: any) {
-        setMessages((prev) => [...prev, { id: `e-${Date.now()}`, role: "bot", sender: "Error", text: e.message }]);
+        if (e instanceof ApiError && e.status === 401) {
+          setNeedsAuth(true);
+          return;
+        }
+        if (e instanceof ApiError && e.status === 403 && (e.data?.quiet_hours || e.data?.daily_limit)) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `r-${Date.now()}`,
+              role: "rhythm",
+              sender: "Rhythm",
+              text: e.message || "Time for a calm break — let's continue tomorrow!",
+            },
+          ]);
+          setStatusText(e.data?.quiet_hours ? "Quiet hours" : "Paused for today");
+          setStatusTone("idle");
+          return;
+        }
+        setMessages((prev) => [
+          ...prev,
+          { id: `e-${Date.now()}`, role: "bot", sender: "Error", text: e?.message || "Could not send message." },
+        ]);
       }
     },
-    [token, role, senderId],
+    [token, role, isSolo, senderId],
   );
 
   const stopRecording = useCallback(() => {
@@ -334,11 +499,15 @@ export function App() {
       stopRecording();
       return;
     }
+    // Barge-in: stop companion speech immediately so the mic never records itself
+    stopSpeech();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       recStreamRef.current = stream;
       const chunks: BlobPart[] = [];
-      const rec = new MediaRecorder(stream);
+      const mime = pickAudioMime();
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const actualMime = rec.mimeType || mime || "audio/webm";
       recorderRef.current = rec;
 
       // Audio level ring
@@ -368,7 +537,7 @@ export function App() {
         if (ev.data.size > 0) chunks.push(ev.data);
       };
       rec.onstop = async () => {
-        const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+        const blob = new Blob(chunks, { type: actualMime });
         if (blob.size < 500) {
           setStatusText("Ready");
           setStatusTone("live");
@@ -377,15 +546,16 @@ export function App() {
         setStatusText("Transcribing...");
         setStatusTone("busy");
         try {
-          const fd = new FormData();
-          fd.append("audio", blob, "voice.webm");
           const res = await fetch("/api/transcribe", {
             method: "POST",
-            headers: { authorization: `Bearer ${token}` },
-            body: fd,
+            headers: {
+              authorization: `Bearer ${token}`,
+              "content-type": actualMime,
+            },
+            body: blob,
           });
-          const data = await res.json();
-          if (data.text) {
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.text) {
             await sendChat(data.text);
           } else {
             setStatusText("Ready");
@@ -405,19 +575,26 @@ export function App() {
       stopRecording();
       alert(`Microphone access denied: ${e.message}`);
     }
-  }, [isRecording, stopRecording, token, sendChat]);
+  }, [isRecording, stopRecording, stopSpeech, token, sendChat]);
 
-  // Spacebar to toggle voice when not typing in an input
+  // Keyboard shortcuts: Space toggles voice when not typing, Escape exits Settings or Focus Mode
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !e.repeat) {
-        const tag = (e.target as HTMLElement)?.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code === "Space" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const el = e.target as HTMLElement | null;
+        const tag = el?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON" || el?.isContentEditable) {
+          return;
+        }
         if (needsAuth || page === "settings") return;
         e.preventDefault();
         void toggleMic();
-      } else if (e.key === "Escape" && focusMode) {
-        setFocusMode(false);
+      } else if (e.key === "Escape") {
+        if (page === "settings") {
+          setPage("studio");
+        } else if (focusMode) {
+          setFocusMode(false);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -429,12 +606,13 @@ export function App() {
       <SettingsPage
         token={token}
         isSolo={isSolo}
+        companionName={companionName}
         graph={graph}
         contextTokens={contextTokens}
         maxContextTokens={maxContextTokens}
         onBack={() => setPage("studio")}
         onGraphChange={setGraph}
-        onPreviewVoice={(v, style) => void speakText(`Hi! I'm ${companionName}, ready to explore with you.`, v, style)}
+        onPreviewVoice={(v, style) => void previewVoice(v, style)}
       />
     );
   }
@@ -480,7 +658,10 @@ export function App() {
             <Button
               size="sm"
               variant="danger"
-              onClick={() => void apiFetch("/api/stop", token, { method: "POST" })}
+              onClick={() => {
+                stopSpeech();
+                void apiFetch("/api/stop", token, { method: "POST" });
+              }}
               title="Stop current turn"
             >
               <Square className="h-3 w-3 fill-current" />
@@ -492,7 +673,9 @@ export function App() {
             onClick={() => {
               const next = !voiceEnabled;
               setVoiceEnabled(next);
-              localStorage.setItem(VOICE_KEY, next ? "1" : "0");
+              voiceEnabledRef.current = next;
+              localStorage.setItem(VOICE_KEY, next ? "on" : "off");
+              if (!next) stopSpeech();
             }}
             title="Auto-play spoken replies"
           >
@@ -503,6 +686,7 @@ export function App() {
             size="icon"
             onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
             title="Switch Light / Dark theme"
+            aria-label="Switch Light / Dark theme"
           >
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
@@ -514,7 +698,7 @@ export function App() {
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon" title="More actions">
+              <Button size="icon" title="More actions" aria-label="More actions">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -522,7 +706,15 @@ export function App() {
               <DropdownMenuItem
                 onSelect={async () => {
                   await apiFetch("/api/session/reset", token, { method: "POST" });
-                  setMessages([]);
+                  setMessages((prev) => [
+                    ...prev,
+                    {
+                      id: `sys-${Date.now()}`,
+                      role: "bot",
+                      sender: "System",
+                      text: "Started a fresh conversation (memory & Atlas preserved).",
+                    },
+                  ]);
                   setContextTokens(0);
                 }}
               >
@@ -557,7 +749,10 @@ export function App() {
                 <button
                   key={tab}
                   type="button"
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => {
+                    setActiveTab(tab);
+                    if (tab !== "canvas") setFocusMode(false);
+                  }}
                   className={cn(
                     "rounded-full px-3 py-1 text-[12.5px] font-medium capitalize transition-colors cursor-pointer",
                     activeTab === tab
@@ -656,6 +851,8 @@ export function App() {
             workingStartedAt={workingStartedAt}
             companionName={companionName}
             role={role}
+            isSolo={isSolo}
+            learnerId={learnerId}
             learnerName={learnerName}
             guides={guides}
             senderId={senderId}

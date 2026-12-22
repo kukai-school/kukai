@@ -47,11 +47,23 @@ if [ -f "$AGENT/media" ]; then
 	}
 fi
 
+build_ui() {
+	if [ -f "$AGENT/ui/package.json" ]; then
+		(
+			cd "$AGENT/ui"
+			bun install --frozen-lockfile >/dev/null 2>&1 || bun install
+			bun run build
+		)
+	else
+		rm -rf "$AGENT/dist"
+	fi
+}
+
 if [ -f "$AGENT/ui/package.json" ]; then
 	(
 		cd "$AGENT/ui"
 		bun install --frozen-lockfile >/dev/null 2>&1 || bun install
-		bun run build
+		bun x tsc --noEmit && bun x vite build --outDir "$tmp/dist"
 	) >"$tmp/ui.log" 2>&1 || {
 		note "refused: Studio UI build failed"
 		cat "$tmp/ui.log" >&2
@@ -88,6 +100,15 @@ install_bins() {
 for _ in $(seq 180); do busy || break; sleep 5; done
 head="$(git -C "$REPO" rev-parse --short HEAD)"
 note "restarting $SERVICE at $head ($(git -C "$REPO" log -1 --format=%s))"
+if [ -d "$tmp/dist" ]; then
+	rm -rf "$AGENT/dist"
+	cp -R "$tmp/dist" "$AGENT/dist"
+else
+	build_ui >>"$LOG" 2>&1 || {
+		note "refused: Studio UI build failed before restart"
+		exit 1
+	}
+fi
 install_bins
 sudo systemctl restart "$SERVICE"
 if healthy && sleep 3 && systemctl is-active --quiet "$SERVICE"; then
@@ -106,6 +127,7 @@ if [ -z "$good" ] || [ "$(git -C "$REPO" rev-parse HEAD)" = "$good" ]; then
 	exit 1
 fi
 git -C "$REPO" checkout -q --detach "$good"
+build_ui >>"$LOG" 2>&1 || note "warning: Studio UI build failed during rollback to ${good:0:7}"
 install_bins
 sudo systemctl restart "$SERVICE"
 if healthy; then

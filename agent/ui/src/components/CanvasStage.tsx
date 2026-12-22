@@ -47,7 +47,7 @@ export function CanvasStage({
       : [
           { title: "Why do planets orbit instead of falling?" },
           { title: "Let's build an orbit dodger game" },
-          { title: "Explore 17th-century Spanish art" },
+          { title: "How do musical chords work?" },
         ];
 
   const withToken = (url: string) =>
@@ -118,6 +118,7 @@ export function CanvasStage({
             type="button"
             onClick={onToggleMic}
             title="Click or press Space to talk"
+            aria-label="Toggle microphone"
             style={isRecording ? { boxShadow: `0 0 0 ${micRingPx}px rgba(239, 68, 68, 0.3)` } : undefined}
             className={cn(
               "flex h-9 w-9 items-center justify-center rounded-full text-white transition-colors cursor-pointer",
@@ -144,6 +145,7 @@ export function CanvasStage({
           type="button"
           onClick={() => onToggleFocus(true)}
           title="Expand Canvas fullscreen"
+          aria-label="Expand Canvas fullscreen"
           className="hidden sm:inline-flex absolute right-3 bottom-3 z-20 h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)]/90 text-[var(--text)] shadow-sm backdrop-blur hover:border-[var(--accent)] cursor-pointer"
         >
           <Maximize2 className="h-3.5 w-3.5" />

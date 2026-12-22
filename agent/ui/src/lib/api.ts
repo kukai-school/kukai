@@ -53,46 +53,73 @@ export interface ProjectItem {
 
 export interface ChatMessage {
   id: string;
-  role: "user" | "bot";
+  role: "user" | "bot" | "rhythm";
   sender: string;
   text: string;
 }
 
 export interface StudioStateResponse {
   role: Role;
-  companion: { name: string; voice: string };
-  learner: { id: string; name: string; age?: number; languages?: string[] };
-  guides: Array<{ id: string; name: string; role: string }>;
-  is_solo?: boolean;
+  solo?: boolean;
+  instance?: {
+    companion?: string;
+    learner?: { id: string; name: string };
+    guides?: Array<{ id: string; name: string; role: string }>;
+    primary_guide?: { id: string; name: string; role: string };
+  };
   canvas: CanvasState;
   graph: KnowledgeGraph;
   projects: ProjectItem[];
-  session?: { context_tokens?: number; max_context?: number };
+  history?: Array<{ sender: string; message: string; reply?: string }>;
+  busy?: boolean;
+  session?: { active?: boolean; turns?: number; context_tokens?: number; max_context?: number };
   guardrails?: {
     daily_minutes?: number;
     quiet_hours?: string;
     timezone?: string;
-    today_minutes?: number;
+    kid_safe?: boolean;
   };
 }
 
 export interface GuideStateResponse {
-  nudges: string;
+  solo?: boolean;
+  setup_token?: string;
   philosophy: { preset: string; yaml: string };
   presets: Array<{ id: string; name: string; description?: string }>;
-  profile: string;
+  learner_profile: string;
+  nudge_seeds: string;
   memory: string;
-  journal: string;
-  voices: Array<{ id: string; label?: string; note?: string }>;
-  voice: string;
-  voice_style?: string;
-  models?: { main?: string; builder?: string };
+  digests: string;
   guardrails?: {
     daily_minutes?: number;
     quiet_hours?: string;
     timezone?: string;
-    today_minutes?: number;
+    kid_safe?: boolean;
   };
+  today_minutes?: number;
+  models?: {
+    model?: string;
+    effort?: string;
+    builder_model?: string;
+    builder_effort?: string;
+  };
+  voice?: {
+    current?: string;
+    style?: string;
+    model?: string;
+    available?: string[];
+  };
+}
+
+export class ApiError extends Error {
+  status: number;
+  data: any;
+  constructor(message: string, status: number, data: any) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
 }
 
 export async function apiFetch<T = any>(path: string, token: string, opts: RequestInit = {}): Promise<T> {
@@ -104,7 +131,7 @@ export async function apiFetch<T = any>(path: string, token: string, opts: Reque
   const res = await fetch(path, { ...opts, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((data as any)?.error || `HTTP ${res.status}`);
+    throw new ApiError((data as any)?.error || `HTTP ${res.status}`, res.status, data);
   }
   return data as T;
 }

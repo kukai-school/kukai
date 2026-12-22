@@ -31,6 +31,8 @@ export function ChatPanel({
   workingStartedAt,
   companionName,
   role,
+  isSolo,
+  learnerId,
   learnerName,
   guides,
   senderId,
@@ -45,6 +47,8 @@ export function ChatPanel({
   workingStartedAt: number | null;
   companionName: string;
   role: "learner" | "guide";
+  isSolo: boolean;
+  learnerId: string;
   learnerName: string;
   guides: Array<{ id: string; name: string; role: string }>;
   senderId: string;
@@ -95,7 +99,7 @@ export function ChatPanel({
   };
 
   const senderOptions = [
-    { value: "learner", label: learnerName || "Learner" },
+    { value: learnerId || "learner", label: learnerName || "Learner" },
     ...guides.map((g) => ({ value: g.id, label: `${g.name} (${g.role})` })),
   ];
 
@@ -110,7 +114,9 @@ export function ChatPanel({
               "max-w-[90%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap break-words",
               m.role === "user"
                 ? "ml-auto bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm"
-                : "mr-auto border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-xs",
+                : m.role === "rhythm"
+                  ? "mr-auto border border-[var(--marigold)]/50 bg-[var(--surface)] text-[var(--text)] shadow-xs"
+                  : "mr-auto border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-xs",
             )}
           >
             <div
@@ -145,7 +151,7 @@ export function ChatPanel({
         onSubmit={handleSubmit}
         className="flex items-end gap-2 border-t border-[var(--border)] bg-[var(--surface)] p-2.5 sm:p-3"
       >
-        {role === "guide" && guides.length > 0 && (
+        {role === "guide" && !isSolo && guides.length > 0 && (
           <div className="hidden sm:block w-32 shrink-0">
             <Select value={senderId} onValueChange={onSenderChange} options={senderOptions} />
           </div>
@@ -154,6 +160,7 @@ export function ChatPanel({
           type="button"
           onClick={onToggleMic}
           title="Click or press Space to talk"
+          aria-label="Toggle microphone"
           style={isRecording ? { boxShadow: `0 0 0 ${micRingPx}px rgba(239, 68, 68, 0.3)` } : undefined}
           className={cn(
             "flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-white transition-all cursor-pointer",
