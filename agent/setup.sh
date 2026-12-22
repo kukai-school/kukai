@@ -35,8 +35,10 @@ install -m 755 "$AGENT/run.sh" "$HOME/.local/bin/kukai-server"
 if [ -f "$AGENT/ui/package.json" ]; then
 	step "building Studio UI"
 	(
+		set -e
 		cd "$AGENT/ui"
-		bun install --frozen-lockfile >/dev/null 2>&1 || bun install
+		[ -x node_modules/.bin/vite ] && [ -x node_modules/.bin/tsc ] || rm -rf node_modules
+		bun install --frozen-lockfile --network-concurrency 8 >/dev/null 2>&1 || bun install --network-concurrency 8
 		bun run build
 	)
 fi

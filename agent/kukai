@@ -16,6 +16,17 @@ shift || true
 
 case "$CMD" in
 	update)
+		STATE="${KUKAI_STATE_DIR:-$HOME/agent-state}"
+		GOOD="$STATE/last-good-commit"
+		force=0
+		reload_args=()
+		for arg in "$@"; do
+			if [ "$arg" = "--force" ]; then
+				force=1
+			else
+				reload_args+=("$arg")
+			fi
+		done
 		git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || { echo "Not a git repo: $REPO" >&2; exit 1; }
 		if [ -n "$(git -C "$REPO" status --porcelain)" ]; then
 			echo "Refusing to update: $REPO has local uncommitted changes." >&2
@@ -26,12 +37,26 @@ case "$CMD" in
 		echo "Checking upstream ($REPO)..."
 		git -C "$REPO" pull --ff-only
 		after="$(git -C "$REPO" rev-parse --short HEAD)"
-		if [ "$before" = "$after" ] && [ "${1:-}" != "--force" ]; then
+		head_full="$(git -C "$REPO" rev-parse HEAD)"
+		good_full="$(cat "$GOOD" 2>/dev/null || true)"
+		ui_missing=0
+		[ -f "$REPO/agent/ui/package.json" ] && [ ! -f "$REPO/agent/dist/index.html" ] && ui_missing=1
+		if [ "$before" = "$after" ] && [ "$head_full" = "$good_full" ] && [ "$ui_missing" -eq 0 ] && [ "$force" -eq 0 ]; then
 			echo "Already up to date at $after."
 			exit 0
 		fi
-		echo "Updated $before -> $after. Reloading safely..."
-		exec "$REPO/agent/reload" "${@}"
+		if [ "$before" = "$after" ]; then
+			if [ "$ui_missing" -eq 1 ]; then
+				echo "Studio UI build missing at $after. Reloading safely..."
+			elif [ "$head_full" != "$good_full" ]; then
+				echo "Pending reload (live commit: ${good_full:0:7}, repo: $after). Reloading safely..."
+			else
+				echo "Forcing reload at $after..."
+			fi
+		else
+			echo "Updated $before -> $after. Reloading safely..."
+		fi
+		exec "$REPO/agent/reload" "${reload_args[@]}"
 		;;
 	status)
 		echo "Commit:  $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown) ($(git -C "$REPO" log -1 --format=%s 2>/dev/null || echo ''))"
