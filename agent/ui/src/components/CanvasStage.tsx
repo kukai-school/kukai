@@ -1,0 +1,154 @@
+import { Mic, Maximize2, Minimize2 } from "lucide-react";
+import type { CanvasState, KnowledgeGraph } from "@/lib/api";
+import { Logo } from "@/components/Logo";
+import { cn } from "@/lib/utils";
+
+export function CanvasStage({
+  canvas,
+  graph,
+  companionName,
+  token,
+  isBusy,
+  isRecording,
+  micRingPx,
+  statusText,
+  focusMode,
+  onToggleFocus,
+  onToggleMic,
+  onSendPrompt,
+}: {
+  canvas: CanvasState;
+  graph: KnowledgeGraph;
+  companionName: string;
+  token: string;
+  isBusy: boolean;
+  isRecording: boolean;
+  micRingPx: number;
+  statusText: string;
+  focusMode: boolean;
+  onToggleFocus: (next: boolean) => void;
+  onToggleMic: () => void;
+  onSendPrompt: (prompt: string, streamId?: string) => void;
+}) {
+  const isEmpty = !canvas || canvas.kind === "empty";
+
+  const sprouts: Array<{ title: string; stream_id?: string }> = [];
+  for (const st of graph?.streams || []) {
+    if (st.status === "resting") continue;
+    for (const n of graph?.nodes || []) {
+      if (n.stream_id === st.id && n.status === "frontier" && n.title) {
+        sprouts.push({ title: n.title, stream_id: st.id });
+      }
+    }
+  }
+  const starterChips =
+    sprouts.length > 0
+      ? sprouts.slice(0, 3)
+      : [
+          { title: "Why do planets orbit instead of falling?" },
+          { title: "Let's build an orbit dodger game" },
+          { title: "Explore 17th-century Spanish art" },
+        ];
+
+  const withToken = (url: string) =>
+    url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token);
+
+  return (
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[var(--stage-bg)]">
+      {/* Top Stage Working Progress Bar */}
+      <div
+        className={cn(
+          "stage-progress-bar pointer-events-none absolute top-0 left-0 right-0 z-20 h-[3px] overflow-hidden transition-opacity duration-200",
+          isBusy ? "opacity-100" : "opacity-0",
+        )}
+        aria-hidden="true"
+      />
+
+      {isEmpty ? (
+        <div className="no-scrollbar m-3 max-h-[calc(100%-24px)] w-full max-w-[440px] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7 text-center shadow-sm">
+          <div className="flex justify-center">
+            <Logo size={36} />
+          </div>
+          <h2 className="mt-2.5 text-base sm:text-lg font-bold tracking-tight text-[var(--text)]">
+            What are you curious about?
+          </h2>
+          <p className="mt-1 text-xs sm:text-sm text-[var(--muted)] leading-relaxed">
+            Ask <strong>{companionName}</strong> anything by voice or text, or open <strong>Atlas</strong> to explore your Learning Streams.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {starterChips.map((chip) => (
+              <button
+                key={chip.title}
+                type="button"
+                onClick={() => onSendPrompt(chip.title, chip.stream_id)}
+                className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
+              >
+                {chip.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : canvas.kind === "image" && canvas.url ? (
+        <img
+          src={withToken(canvas.url)}
+          alt={canvas.title || "Canvas image"}
+          className="max-h-full max-w-full object-contain"
+        />
+      ) : canvas.kind === "video" && canvas.url ? (
+        <iframe
+          src={canvas.url}
+          title={canvas.title || "Video"}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          className="h-full w-full border-0 bg-black"
+        />
+      ) : canvas.url ? (
+        <iframe
+          src={canvas.kind === "html" ? withToken(canvas.url) : canvas.url}
+          title={canvas.title || "Canvas"}
+          sandbox="allow-scripts allow-forms allow-pointer-lock allow-same-origin"
+          className="h-full w-full border-0 bg-white"
+        />
+      ) : null}
+
+      {/* Fullscreen Focus Floating Pill */}
+      {focusMode && (
+        <div className="absolute right-4 bottom-4 z-30 flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/95 p-1.5 pr-2.5 shadow-lg backdrop-blur">
+          <button
+            type="button"
+            onClick={onToggleMic}
+            title="Click or press Space to talk"
+            style={isRecording ? { boxShadow: `0 0 0 ${micRingPx}px rgba(239, 68, 68, 0.3)` } : undefined}
+            className={cn(
+              "flex h-9 w-9 items-center justify-center rounded-full text-white transition-colors cursor-pointer",
+              isRecording ? "bg-[var(--coral)]" : "bg-[var(--accent)]",
+            )}
+          >
+            <Mic className="h-4 w-4" />
+          </button>
+          <span className="max-w-[160px] truncate text-xs font-medium text-[var(--muted)]">{statusText}</span>
+          <button
+            type="button"
+            onClick={() => onToggleFocus(false)}
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
+          >
+            <Minimize2 className="h-3 w-3" />
+            Exit
+          </button>
+        </div>
+      )}
+
+      {/* Subtle expand button when not in focus mode and canvas is active */}
+      {!isEmpty && !focusMode && (
+        <button
+          type="button"
+          onClick={() => onToggleFocus(true)}
+          title="Expand Canvas fullscreen"
+          className="hidden sm:inline-flex absolute right-3 bottom-3 z-20 h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)]/90 text-[var(--text)] shadow-sm backdrop-blur hover:border-[var(--accent)] cursor-pointer"
+        >
+          <Maximize2 className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}

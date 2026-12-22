@@ -230,6 +230,28 @@ describe("KukaiDB", () => {
 	});
 });
 
+describe("stream status lifecycle", () => {
+	test("setStreamStatus parks and wakes streams while keeping nodes intact", () => {
+		const dir = mkdtempSync(join(tmpdir(), "kukai-stream-status-"));
+		try {
+			const gs = new GraphStore(dir);
+			gs.upsertStream({ id: "jazz", title: "Jazz Harmony" });
+			gs.lightNode({ id: "chords", stream_id: "jazz", title: "7th Chords" });
+			expect(gs.get().streams[0].status).toBe("active");
+
+			expect(gs.setStreamStatus("jazz", "resting")).toBe(true);
+			expect(gs.get().streams[0].status).toBe("resting");
+			expect(gs.get().nodes.length).toBe(1);
+
+			expect(gs.setStreamStatus("jazz", "active")).toBe(true);
+			expect(gs.get().streams[0].status).toBe("active");
+			expect(gs.setStreamStatus("missing", "resting")).toBe(false);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});
+
 describe("auth helpers", () => {
 	test("extractAuthToken prefers Bearer, then query token, then cookie without falling back on explicit invalid creds", () => {
 		const urlWithToken = new URL("https://example.test/api/state?token=query-tok");

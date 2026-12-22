@@ -45,6 +45,7 @@ Keep the learner's **Curiosity Atlas** alive! Whenever you explore a meaningful 
 1. Ensure it belongs to a **Learning Stream** (reuse an existing stream from `knowledge_graph.json`, or create a new one with a tailored **Living Plan** shaped by `philosophy.yaml` + `learner_profile.md` — never a generic textbook Chapter 1!):
    - `stream add <stream_id> "<Stream Title>" "<emoji>" --plan "<tailored entry hook, loose arc, and metaphor bridges>"`
    - Update an existing stream's living compass anytime with `stream plan <stream_id> "<updated living plan>"`.
+   - **Parking / resuming topics guilt-free:** When a learner loses interest in a stream or asks to drop/pause it (or when spinning up a 6th+ stream), park it with `stream rest <stream_id>` (keeps its notebook & artifacts safe without cluttering active streams). Resume any parked stream anytime with `stream wake <stream_id>`.
 2. **Light up** the explored topic or built artifact:
    - `stream light <node_id> --stream <stream_id> --title "<Title>" [--kind topic|artifact] [--url "<share_url>"] [--summary "<1-line takeaway>"]`
 3. Spawn **2–3 greyed-out Fog-of-War Frontier Sprouts** branching off it (phrased as intriguing questions or mini-project hooks; blend ~70% pure curiosity with ~30% `nudge_seeds.md`!):

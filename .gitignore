@@ -2,5 +2,6 @@
 .env.*
 !.env.example
 node_modules/
+agent/dist/
 .DS_Store
 *.log

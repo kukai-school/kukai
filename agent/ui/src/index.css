@@ -1,0 +1,149 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+:root,
+[data-theme="light"] {
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --surface-2: #efefe9;
+  --stage-bg: #ecece5;
+  --border: #dcdcd3;
+  --text: #18181b;
+  --muted: #63636b;
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --mint: #10b981;
+  --marigold: #eab308;
+  --coral: #ef4444;
+  --frontier-bg: #fafaf7;
+  --frontier-border: #bdbdb2;
+  --logo-stem: #18181b;
+  --logo-bg: #efefe9;
+}
+
+[data-theme="dark"] {
+  --bg: #111114;
+  --surface: #19191e;
+  --surface-2: #222229;
+  --stage-bg: #0b0b0e;
+  --border: #2e2e38;
+  --text: #f4f4f0;
+  --muted: #9494a3;
+  --accent: #3b82f6;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --mint: #34d399;
+  --marigold: #facc15;
+  --coral: #f87171;
+  --frontier-bg: #15151a;
+  --frontier-border: #3d3d4a;
+  --logo-stem: #f4f4f0;
+  --logo-bg: #222229;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100dvh;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@keyframes kukaiPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.45;
+  }
+}
+
+.animate-kukai-pulse {
+  animation: kukaiPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes stageSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.stage-progress-bar::after {
+  content: "";
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--marigold), var(--coral));
+  border-radius: 999px;
+  animation: stageSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes dotBounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.working-dot-1 {
+  animation: dotBounce 1.1s ease-in-out infinite 0s;
+}
+.working-dot-2 {
+  animation: dotBounce 1.1s ease-in-out infinite 0.16s;
+}
+.working-dot-3 {
+  animation: dotBounce 1.1s ease-in-out infinite 0.32s;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* React Flow Bauhaus polish */
+.react-flow__attribution {
+  display: none;
+}
+.react-flow__controls {
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+.react-flow__controls-button {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+.react-flow__controls-button:hover {
+  background: var(--surface-2) !important;
+}
+.react-flow__controls-button svg {
+  fill: currentColor !important;
+}

@@ -32,6 +32,15 @@ for f in canvas imagine media say shot builder stream recall reload kukai; do
 done
 install -m 755 "$AGENT/run.sh" "$HOME/.local/bin/kukai-server"
 
+if [ -f "$AGENT/ui/package.json" ]; then
+	step "building Studio UI"
+	(
+		cd "$AGENT/ui"
+		bun install --frozen-lockfile >/dev/null 2>&1 || bun install
+		bun run build
+	)
+fi
+
 step "git config & pre-commit hook"
 if git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1; then
 	git -C "$REPO" config core.hooksPath agent/hooks

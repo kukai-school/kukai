@@ -679,6 +679,8 @@ async function geminiImagine(prompt: string, aspect = "1:1", transparent = false
 
 // ---------- API server (port 8787) ----------
 
+const UI_DIST_DIR = join(REPO, "agent/dist");
+const UI_DIST_INDEX = join(UI_DIST_DIR, "index.html");
 const UI_HTML_PATH = join(REPO, "agent/ui.html");
 
 Bun.serve({
@@ -784,6 +786,14 @@ Bun.serve({
 				broadcast({ type: "graph", graph: graphStore.get() });
 				return jsonRes({ ok: true, node: n });
 			}
+			if (body.action === "status") {
+				const id = String(body.id ?? "").trim();
+				const status = body.status === "resting" ? "resting" : "active";
+				if (!id || !graphStore.setStreamStatus(id, status)) return jsonRes({ error: "stream not found" }, 404);
+				log({ kind: "graph_stream_status", stream: id, status });
+				broadcast({ type: "graph", graph: graphStore.get() });
+				return jsonRes({ ok: true, graph: graphStore.get() });
+			}
 			return jsonRes({ error: "unknown graph action" }, 400);
 		}
 
@@ -807,12 +817,29 @@ Bun.serve({
 			}
 		}
 
-		// Studio UI (HTML shell; prompts for token in browser)
+		// Studio UI (built React app in agent/dist/, fallback to agent/ui.html)
 		if (url.pathname === "/" && req.method === "GET") {
+			if (existsSync(UI_DIST_INDEX)) {
+				return new Response(Bun.file(UI_DIST_INDEX), { headers: { "content-type": "text/html; charset=utf-8" } });
+			}
 			if (existsSync(UI_HTML_PATH)) {
 				return new Response(Bun.file(UI_HTML_PATH), { headers: { "content-type": "text/html; charset=utf-8" } });
 			}
 			return new Response(`${CONFIG.companion.name} API`, { headers: { "content-type": "text/plain" } });
+		}
+
+		if (url.pathname.startsWith("/assets/") && req.method === "GET") {
+			const rel = url.pathname.slice("/assets/".length).replace(/[^a-zA-Z0-9._/-]/g, "");
+			if (!rel || rel.startsWith(".") || rel.includes("..")) return new Response("Forbidden", { status: 403 });
+			const assetPath = join(UI_DIST_DIR, "assets", rel);
+			if (!existsSync(assetPath)) return new Response("Not found", { status: 404 });
+			return new Response(Bun.file(assetPath), {
+				headers: {
+					"content-type": mimeFor(assetPath),
+					"cache-control": "public, max-age=31536000, immutable",
+					"x-content-type-options": "nosniff",
+				},
+			});
 		}
 
 		if (url.pathname === "/logo.svg" && req.method === "GET") {
@@ -1029,6 +1056,17 @@ Bun.serve({
 					builder_effort: activeBuilderEffort(),
 				},
 			});
+		}
+
+		if (url.pathname === "/api/stream/status" && req.method === "POST") {
+			const body = (await req.json().catch(() => null)) as any;
+			const id = String(body?.id ?? "").trim();
+			const status = body?.status === "resting" ? "resting" : "active";
+			if (!id) return jsonRes({ error: "missing stream id" }, 400);
+			if (!graphStore.setStreamStatus(id, status)) return jsonRes({ error: "stream not found" }, 404);
+			log({ kind: "graph_stream_status", stream: id, status });
+			broadcast({ type: "graph", graph: graphStore.get() });
+			return jsonRes({ ok: true, graph: graphStore.get() });
 		}
 
 		if (url.pathname === "/api/guide/stream/delete" && req.method === "POST") {

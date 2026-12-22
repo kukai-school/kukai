@@ -22,10 +22,12 @@ export function compileSessionContext(opts: {
 		? readFileSync(journalPath, "utf8").trim().split("\n").slice(-25).join("\n")
 		: "";
 
+	const activeStreams = graph.streams.filter((s) => (s.status ?? "active") === "active");
+	const restingStreams = graph.streams.filter((s) => s.status === "resting");
 	const streamsSummary =
-		graph.streams.length === 0
-			? "(No learning streams yet — create one with `stream add` when a topic sparks interest.)"
-			: graph.streams
+		activeStreams.length === 0
+			? "(No active learning streams yet — create one with `stream add` when a topic sparks interest.)"
+			: activeStreams
 					.map((s) => {
 						const sNodes = graph.nodes.filter((n) => n.stream_id === s.id);
 						const lit = sNodes
@@ -44,7 +46,10 @@ export function compileSessionContext(opts: {
 						const filesPart = files.length > 0 ? ` | notes: [${files.join(", ")}]` : "";
 						return `- ${s.emoji} ${s.title} (${s.id}): lit=[${lit.join(", ") || "none"}] | frontier=[${frontier.join(", ") || "none"}]${planPart}${filesPart}`;
 					})
-					.join("\n");
+					.join("\n") +
+				(restingStreams.length > 0
+					? `\n(Resting/parked streams — resume anytime with \`stream wake <id>\`: ${restingStreams.map((s) => `${s.emoji} ${s.title} (${s.id})`).join(", ")})`
+					: "");
 
 	const guidesText = config.guides.map((g) => `${g.name} (id="${g.id}", role=${g.role})`).join(", ");
 	const agePart = config.learner.age ? `, age ${config.learner.age}` : "";

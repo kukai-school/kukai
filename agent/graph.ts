@@ -7,6 +7,7 @@ export type LearningStream = {
 	title: string;
 	emoji: string;
 	color: string;
+	status?: "active" | "resting";
 	description?: string;
 	plan?: string;
 	updated_at: string;
@@ -113,6 +114,7 @@ export class GraphStore {
 			if (input.color) existing.color = input.color;
 			if (input.description !== undefined) existing.description = input.description;
 			if (input.plan !== undefined) existing.plan = input.plan;
+			existing.status = "active";
 			existing.updated_at = now;
 			this.save();
 			return existing;
@@ -122,6 +124,7 @@ export class GraphStore {
 			title: input.title || id,
 			emoji: input.emoji || "✨",
 			color: input.color || PALETTE[this.graph.streams.length % PALETTE.length],
+			status: "active",
 			description: input.description,
 			plan: input.plan,
 			updated_at: now,
@@ -168,7 +171,10 @@ export class GraphStore {
 			});
 		}
 		const stream = this.graph.streams.find((s) => s.id === streamId);
-		if (stream) stream.updated_at = now;
+		if (stream) {
+			stream.status = "active";
+			stream.updated_at = now;
+		}
 		this.save();
 		return this.graph.nodes.find((n) => n.id === id)!;
 	}
@@ -219,6 +225,16 @@ export class GraphStore {
 
 		this.save();
 		return node;
+	}
+
+	setStreamStatus(streamId: string, status: "active" | "resting"): boolean {
+		const id = slugify(streamId);
+		const stream = this.graph.streams.find((s) => s.id === id);
+		if (!stream) return false;
+		stream.status = status;
+		stream.updated_at = new Date().toISOString();
+		this.save();
+		return true;
 	}
 
 	removeStream(streamId: string): boolean {

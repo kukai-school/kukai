@@ -2,6 +2,8 @@
 # stream — manage Kūkai's Learning Streams & Living Knowledge Graph mid-turn.
 #   stream add <id> "<Title>" [emoji] [--plan "<tailored approach & entry hook>"]
 #   stream plan <id> "<updated living plan>"
+#   stream rest <id>
+#   stream wake <id>
 #   stream light <node_id> --stream <stream_id> --title "<Title>" [--kind topic|artifact] [--url <url>] [--summary "..."]
 #   stream sprout <node_id> --from <parent_id> --stream <stream_id> --title "<Question/Idea>" [--bridge-from <other_node_id>] [--summary "..."]
 set -euo pipefail
@@ -47,6 +49,18 @@ case "$cmd" in
 		payload=$(jq -cn --arg id "$id" --arg plan "$plan" '{action:"stream", id:$id, title:"", plan:$plan}')
 		post_graph "$payload"
 		echo "stream plan updated: $id"
+		;;
+	rest)
+		id="${1:?usage: stream rest <stream_id>}"
+		payload=$(jq -cn --arg id "$id" '{action:"status", id:$id, status:"resting"}')
+		post_graph "$payload"
+		echo "stream resting: $id"
+		;;
+	wake)
+		id="${1:?usage: stream wake <stream_id>}"
+		payload=$(jq -cn --arg id "$id" '{action:"status", id:$id, status:"active"}')
+		post_graph "$payload"
+		echo "stream active: $id"
 		;;
 	light)
 		id="${1:?usage: stream light <node_id> --stream <stream_id> --title \"<Title>\" [--kind topic|artifact] [--url <url>] [--summary \"...\"]}"
