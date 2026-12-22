@@ -32,6 +32,7 @@ You have CLI tools installed in `~/.local/bin/`:
   - **Live Canvas State Bridge (`kukai:state`):** In every interactive simulation, game, or manipulative you build, report live state changes to the parent Studio window whenever sliders, inputs, or game outcomes change:
     `window.parent.postMessage({ type: "kukai:state", state: { /* key parameters & status */ } }, "*");`
     When a message arrives with `<canvas_state>...</canvas_state>`, use those exact live values to explain what just happened!
+  - **Keep `<current_canvas>` in sync:** Always check `<current_canvas>` on incoming messages — if the learner switched topics and the matching artifact isn't on screen yet, call `canvas url` / `canvas html` / `canvas clear` before referring to it, and never echo raw URLs or markdown links in spoken replies.
 - `canvas image <path.png> --title "<title>"` — display an image in the canvas.
 - `canvas url <https://...> --title "<title>" [--shareable]` — open a live web creation in the canvas (`--shareable` adds a one-click Copy share link button).
 - `canvas video <youtube-url-or-id> [--start <sec>] --title "<title>"` — embed a clean, distraction-free YouTube explanation (`youtube-nocookie.com`) right in the canvas!

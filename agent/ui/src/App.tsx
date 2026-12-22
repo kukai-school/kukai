@@ -6,6 +6,7 @@ import {
   type CanvasState,
   type ChatMessage,
   type KnowledgeGraph,
+  type KnowledgeNode,
   type ProjectItem,
   type Role,
   type StudioStateResponse,
@@ -97,8 +98,9 @@ export function App() {
   const [workingStartedAt, setWorkingStartedAt] = useState<number | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
 
-  // Voice recording state
+  // Voice recording & playback state
   const [isRecording, setIsRecording] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [micRingPx, setMicRingPx] = useState(6);
 
   const latestCanvasStateRef = useRef<Record<string, unknown> | string | null>(null);
@@ -110,6 +112,8 @@ export function App() {
   voiceEnabledRef.current = voiceEnabled;
   const streamingIdRef = useRef<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
   const speechQueueRef = useRef<string[]>([]);
   const speakingNowRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -142,17 +146,33 @@ export function App() {
 
   const stopSpeech = useCallback(() => {
     speechQueueRef.current.length = 0;
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
     }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
     speakingNowRef.current = false;
+    setIsSpeaking(false);
+    if (!workingLabelRef.current && !streamingIdRef.current) {
+      setStatusText("Ready");
+      setStatusTone("live");
+    }
   }, []);
 
   const drainSpeechQueue = useCallback(async () => {
     if (speakingNowRef.current || !voiceEnabledRef.current || speechQueueRef.current.length === 0) return;
     speakingNowRef.current = true;
+    setIsSpeaking(true);
     const text = speechQueueRef.current.shift()!;
+    const ctrl = new AbortController();
+    ttsAbortRef.current = ctrl;
     try {
       setStatusText("Speaking...");
       setStatusTone("busy");
@@ -163,16 +183,21 @@ export function App() {
           authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ text }),
+        signal: ctrl.signal,
       });
       if (!res.ok) throw new Error("TTS failed");
       const blob = await res.blob();
-      if (!voiceEnabledRef.current) return;
+      if (!voiceEnabledRef.current || ctrl.signal.aborted) return;
       const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
       await new Promise<void>((resolve) => {
         const audio = new Audio(url);
         audioRef.current = audio;
         const done = () => {
-          URL.revokeObjectURL(url);
+          if (audioUrlRef.current === url) {
+            URL.revokeObjectURL(url);
+            audioUrlRef.current = null;
+          }
           if (audioRef.current === audio) audioRef.current = null;
           resolve();
         };
@@ -181,14 +206,18 @@ export function App() {
         audio.play().catch(done);
       });
     } catch {
-      // Ignore TTS playback failure so UI stays responsive
+      // Ignore abort or TTS playback failure so UI stays responsive
     } finally {
+      if (ttsAbortRef.current === ctrl) ttsAbortRef.current = null;
       speakingNowRef.current = false;
-      if (speechQueueRef.current.length > 0 && voiceEnabledRef.current) {
+      if (speechQueueRef.current.length > 0 && voiceEnabledRef.current && !ctrl.signal.aborted) {
         void drainSpeechQueue();
-      } else if (!workingLabelRef.current && !streamingIdRef.current && statusRef.current === "Speaking...") {
-        setStatusText("Ready");
-        setStatusTone("live");
+      } else {
+        setIsSpeaking(false);
+        if (!workingLabelRef.current && !streamingIdRef.current && statusRef.current === "Speaking...") {
+          setStatusText("Ready");
+          setStatusTone("live");
+        }
       }
     }
   }, [token]);
@@ -208,6 +237,9 @@ export function App() {
   const previewVoice = useCallback(
     async (voice: string, style?: string) => {
       stopSpeech();
+      const ctrl = new AbortController();
+      ttsAbortRef.current = ctrl;
+      setIsSpeaking(true);
       const text = `Hi! I'm ${companionNameRef.current}, ready to build and explore with you.`;
       try {
         const res = await fetch("/api/speak", {
@@ -221,20 +253,36 @@ export function App() {
             voice,
             ...(style !== undefined ? { voice_style: style } : {}),
           }),
+          signal: ctrl.signal,
         });
-        if (!res.ok) return;
+        if (!res.ok || ctrl.signal.aborted) return;
         const blob = await res.blob();
+        if (ctrl.signal.aborted) return;
         const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        const done = () => {
-          URL.revokeObjectURL(url);
-          if (audioRef.current === audio) audioRef.current = null;
-        };
-        audio.onended = done;
-        audio.onerror = done;
-        await audio.play().catch(done);
-      } catch {}
+        audioUrlRef.current = url;
+        await new Promise<void>((resolve) => {
+          const audio = new Audio(url);
+          audioRef.current = audio;
+          const done = () => {
+            if (audioUrlRef.current === url) {
+              URL.revokeObjectURL(url);
+              audioUrlRef.current = null;
+            }
+            if (audioRef.current === audio) audioRef.current = null;
+            resolve();
+          };
+          audio.onended = done;
+          audio.onerror = done;
+          audio.play().catch(done);
+        });
+      } catch {
+        // Ignore abort / playback failure
+      } finally {
+        if (ttsAbortRef.current === ctrl) {
+          ttsAbortRef.current = null;
+          setIsSpeaking(false);
+        }
+      }
     },
     [token, stopSpeech],
   );
@@ -434,7 +482,7 @@ export function App() {
   }, [token]);
 
   const sendChat = useCallback(
-    async (text: string, streamId?: string) => {
+    async (text: string, streamId?: string, opts?: { resetSession?: boolean }) => {
       if (!text.trim()) return;
       try {
         await apiFetch("/api/chat", token, {
@@ -443,6 +491,7 @@ export function App() {
             message: text.trim(),
             ...(role === "guide" && !isSolo ? { sender: senderId } : {}),
             ...(streamId ? { stream: streamId } : {}),
+            ...(opts?.resetSession ? { reset_session: true } : {}),
             ...(activeTabRef.current === "canvas" && latestCanvasStateRef.current !== null
               ? { canvas_state: latestCanvasStateRef.current }
               : {}),
@@ -474,6 +523,48 @@ export function App() {
       }
     },
     [token, role, isSolo, senderId],
+  );
+
+  const openNodeFromAtlas = useCallback(
+    async (node: KnowledgeNode) => {
+      stopSpeech();
+      const nextCanvas: CanvasState = node.artifact_url
+        ? { kind: "url", title: node.title, url: node.artifact_url, shareable: true }
+        : { kind: "empty", title: "" };
+      setCanvas(nextCanvas);
+      latestCanvasStateRef.current = null;
+      setActiveTab("canvas");
+      setFocusMode(false);
+      setMessages([]);
+      setContextTokens(0);
+      streamingIdRef.current = null;
+      await apiFetch("/api/canvas", token, {
+        method: "POST",
+        body: JSON.stringify(nextCanvas),
+      }).catch(() => {});
+      const prompt = node.status === "lit" ? `Let's revisit "${node.title}"!` : `Let's explore "${node.title}"!`;
+      void sendChat(prompt, node.stream_id, { resetSession: true });
+    },
+    [token, stopSpeech, sendChat],
+  );
+
+  const startNewTopicFromAtlas = useCallback(
+    async (topic: string) => {
+      stopSpeech();
+      setCanvas({ kind: "empty", title: "" });
+      latestCanvasStateRef.current = null;
+      setActiveTab("canvas");
+      setFocusMode(false);
+      setMessages([]);
+      setContextTokens(0);
+      streamingIdRef.current = null;
+      await apiFetch("/api/canvas", token, {
+        method: "POST",
+        body: JSON.stringify({ kind: "empty" }),
+      }).catch(() => {});
+      void sendChat(`Let's start a new learning stream about "${topic}"!`, undefined, { resetSession: true });
+    },
+    [token, stopSpeech, sendChat],
   );
 
   const stopRecording = useCallback(() => {
@@ -594,12 +685,14 @@ export function App() {
           setPage("studio");
         } else if (focusMode) {
           setFocusMode(false);
+        } else if (isSpeaking) {
+          stopSpeech();
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggleMic, needsAuth, page, focusMode]);
+  }, [toggleMic, needsAuth, page, focusMode, isSpeaking, stopSpeech]);
 
   if (page === "settings") {
     return (
@@ -654,15 +747,17 @@ export function App() {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {workingLabel && (
+          {(workingLabel || isSpeaking) && (
             <Button
               size="sm"
               variant="danger"
               onClick={() => {
                 stopSpeech();
-                void apiFetch("/api/stop", token, { method: "POST" });
+                if (workingLabel) {
+                  void apiFetch("/api/stop", token, { method: "POST" });
+                }
               }}
-              title="Stop current turn"
+              title={workingLabel ? "Stop current turn & speech" : "Stop speaking (keeps Voice ON)"}
             >
               <Square className="h-3 w-3 fill-current" />
               <span className="hidden sm:inline">Stop</span>
@@ -705,9 +800,9 @@ export function App() {
             <DropdownMenuContent>
               <DropdownMenuItem
                 onSelect={async () => {
+                  stopSpeech();
                   await apiFetch("/api/session/reset", token, { method: "POST" });
-                  setMessages((prev) => [
-                    ...prev,
+                  setMessages([
                     {
                       id: `sys-${Date.now()}`,
                       role: "bot",
@@ -804,12 +899,14 @@ export function App() {
                 companionName={companionName}
                 token={token}
                 isBusy={Boolean(workingLabel)}
+                isSpeaking={isSpeaking}
                 isRecording={isRecording}
                 micRingPx={micRingPx}
                 statusText={statusText}
                 focusMode={focusMode}
                 onToggleFocus={setFocusMode}
                 onToggleMic={() => void toggleMic()}
+                onStopSpeech={stopSpeech}
                 onSendPrompt={(prompt, streamId) => void sendChat(prompt, streamId)}
               />
             )}
@@ -817,10 +914,8 @@ export function App() {
               <AtlasView
                 graph={graph}
                 companionName={companionName}
-                onExplore={(prompt, streamId) => {
-                  setActiveTab("canvas");
-                  void sendChat(prompt, streamId);
-                }}
+                onSelectNode={(node) => void openNodeFromAtlas(node)}
+                onStartNewTopic={(topic) => void startNewTopicFromAtlas(topic)}
                 onSetStreamStatus={async (id, status) => {
                   const res = await apiFetch<{ graph: KnowledgeGraph }>("/api/stream/status", token, {
                     method: "POST",
@@ -835,8 +930,19 @@ export function App() {
                 projects={projects}
                 companionName={companionName}
                 onOpenProject={(p) => {
-                  setCanvas({ kind: "url", title: p.title || p.slug, url: p.url, shareable: true });
+                  const nextCanvas: CanvasState = {
+                    kind: "url",
+                    title: p.title || p.slug,
+                    url: p.url,
+                    shareable: true,
+                  };
+                  setCanvas(nextCanvas);
+                  latestCanvasStateRef.current = null;
                   setActiveTab("canvas");
+                  void apiFetch("/api/canvas", token, {
+                    method: "POST",
+                    body: JSON.stringify(nextCanvas),
+                  }).catch(() => {});
                 }}
               />
             )}

@@ -129,12 +129,14 @@ function layoutGraph(
 export function AtlasView({
   graph,
   companionName,
-  onExplore,
+  onSelectNode,
+  onStartNewTopic,
   onSetStreamStatus,
 }: {
   graph: KnowledgeGraph;
   companionName: string;
-  onExplore: (prompt: string, streamId?: string) => void;
+  onSelectNode: (node: KnowledgeNode) => void;
+  onStartNewTopic: (topic: string) => void;
   onSetStreamStatus: (streamId: string, status: "active" | "resting") => Promise<void>;
 }) {
   const [selectedStream, setSelectedStream] = useState<string>("all");
@@ -172,7 +174,7 @@ export function AtlasView({
     e.preventDefault();
     const clean = newTopic.trim();
     if (!clean) return;
-    onExplore(`Let's start a new learning stream about "${clean}"!`);
+    onStartNewTopic(clean);
     setNewTopic("");
     setAddingTopic(false);
   };
@@ -257,12 +259,7 @@ export function AtlasView({
                     <button
                       key={n.id}
                       type="button"
-                      onClick={() =>
-                        onExplore(
-                          n.artifact_url ? `Let's revisit "${n.title}" (${n.artifact_url})` : `Let's revisit "${n.title}"!`,
-                          s.id,
-                        )
-                      }
+                      onClick={() => onSelectNode(n)}
                       className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--text)] hover:opacity-85 cursor-pointer"
                     >
                       ✦ {n.title}
@@ -272,7 +269,7 @@ export function AtlasView({
                     <button
                       key={n.id}
                       type="button"
-                      onClick={() => onExplore(`Let's explore "${n.title}"!`, s.id)}
+                      onClick={() => onSelectNode(n)}
                       className="rounded-full border border-dashed border-[var(--frontier-border)] bg-[var(--frontier-bg)] px-2.5 py-1 text-[11.5px] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)] cursor-pointer"
                     >
                       ○ {n.title}
@@ -355,8 +352,7 @@ export function AtlasView({
               maxZoom={1.6}
               proOptions={{ hideAttribution: true }}
               onNodeClick={(_ev, node) => {
-                const n = node.data.node;
-                onExplore(`Let's explore "${n.title}"!`, n.stream_id);
+                onSelectNode(node.data.node);
               }}
             >
               <Background gap={20} size={1} color="var(--border)" />

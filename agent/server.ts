@@ -151,6 +151,7 @@ type SessionState = {
 	turns: number;
 	last_context_tokens: number;
 	handoff: string[];
+	started_at?: string;
 	updated_at: string;
 };
 
@@ -174,6 +175,15 @@ let session: SessionState = loadJsonSafe<SessionState>(SESSION_FILE, {
 const saveSession = () => {
 	session.updated_at = new Date().toISOString();
 	atomicWriteFileSync(SESSION_FILE, JSON.stringify(session, null, 2));
+};
+
+const resetSessionState = () => {
+	session.conversation_id = null;
+	session.turns = 0;
+	session.last_context_tokens = 0;
+	session.handoff = [];
+	session.started_at = new Date().toISOString();
+	saveSession();
 };
 
 // ---------- canvas state ----------
@@ -316,8 +326,9 @@ function listProjects(): { slug: string; url: string; updated_at: string }[] {
 	return out.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
-function recentHistory(limit = 30): Array<{ t: string; sender: string; message: string; reply: string }> {
-	return db.recentTurns(limit).map((r) => ({ t: r.t, sender: r.sender, message: r.message, reply: r.reply }));
+function recentHistory(limit = 30, sinceIso?: string): Array<{ t: string; sender: string; message: string; reply: string }> {
+	const rows = db.recentTurns(limit).map((r) => ({ t: r.t, sender: r.sender, message: r.message, reply: r.reply }));
+	return sinceIso ? rows.filter((r) => r.t >= sinceIso) : rows;
 }
 
 async function drain() {
@@ -329,6 +340,10 @@ async function drain() {
 	const started = Date.now();
 	const isNewSession = !session.conversation_id;
 	const streamAttr = item.stream ? ` stream="${item.stream}"` : "";
+	let canvasBlock = "";
+	if (currentCanvas.kind !== "empty") {
+		canvasBlock = `\n<current_canvas kind="${currentCanvas.kind}" title="${currentCanvas.title || ""}"${currentCanvas.url ? ` url="${currentCanvas.url}"` : ""} />`;
+	}
 	let canvasStateBlock = "";
 	if (item.canvas_state !== undefined) {
 		const rawState =
@@ -339,7 +354,7 @@ async function drain() {
 			canvasStateBlock = `\n<canvas_state title="${currentCanvas.title || "Canvas"}">${rawState.slice(0, 2000)}</canvas_state>`;
 		}
 	}
-	const tagged = `<message from="${item.sender}"${streamAttr} time="${new Date().toISOString()}">\n${item.message}${canvasStateBlock}\n</message>`;
+	const tagged = `<message from="${item.sender}"${streamAttr} time="${new Date().toISOString()}">\n${item.message}${canvasBlock}${canvasStateBlock}\n</message>`;
 	let prefix = "";
 	if (isNewSession) {
 		prefix = buildNewSessionNote();
@@ -940,7 +955,7 @@ Bun.serve({
 					queued: queue.length,
 					canvas: currentCanvas,
 					projects: listProjects(),
-					history: recentHistory(30),
+					history: recentHistory(30, session.started_at),
 					session: {
 						active: Boolean(session.conversation_id),
 						turns: session.turns,
@@ -1246,10 +1261,43 @@ Bun.serve({
 				body?.canvas_state && (typeof body.canvas_state === "object" || typeof body.canvas_state === "string")
 					? body.canvas_state
 					: undefined;
+			if (body?.reset_session === true) {
+				resetSessionState();
+				log({ kind: "session_reset", reason: "topic_switch" });
+				broadcast({ type: "session_reset" });
+			}
 			const turnId = `t_${Date.now()}_${randomBytes(3).toString("hex")}`;
 			queue.push({ id: turnId, sender, message, stream, canvas_state });
 			void drain();
 			return jsonRes({ ok: true, turn_id: turnId, sender, stream: stream ?? null, queued: queue.length });
+		}
+
+		if (url.pathname === "/api/canvas" && req.method === "POST") {
+			const body = (await req.json().catch(() => null)) as any;
+			const kind = String(body?.kind ?? "").trim();
+			if (kind === "empty") {
+				saveCanvas({ kind: "empty", title: "", updated_at: new Date().toISOString() });
+				log({ kind: "canvas_clear" });
+				broadcast({ type: "canvas", canvas: currentCanvas, projects: listProjects() });
+				return jsonRes({ ok: true, canvas: currentCanvas });
+			}
+			if (kind === "url") {
+				const targetUrl = String(body?.url ?? "").trim();
+				if (!targetUrl || (!targetUrl.startsWith("https://") && !targetUrl.startsWith("http://") && !targetUrl.startsWith("/"))) {
+					return jsonRes({ error: "invalid canvas url" }, 400);
+				}
+				saveCanvas({
+					kind: "url",
+					title: String(body?.title ?? "").trim(),
+					url: targetUrl,
+					shareable: Boolean(body?.shareable),
+					updated_at: new Date().toISOString(),
+				});
+				log({ kind: "canvas_open", title: currentCanvas.title, url: targetUrl });
+				broadcast({ type: "canvas", canvas: currentCanvas, projects: listProjects() });
+				return jsonRes({ ok: true, canvas: currentCanvas });
+			}
+			return jsonRes({ error: "unsupported canvas kind" }, 400);
 		}
 
 		if (url.pathname === "/api/stop" && req.method === "POST") {
@@ -1263,10 +1311,7 @@ Bun.serve({
 		}
 
 		if (url.pathname === "/api/session/reset" && req.method === "POST") {
-			session.conversation_id = null;
-			session.turns = 0;
-			session.last_context_tokens = 0;
-			saveSession();
+			resetSessionState();
 			log({ kind: "session_reset" });
 			broadcast({ type: "session_reset" });
 			return jsonRes({ ok: true });

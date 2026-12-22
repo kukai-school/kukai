@@ -1,4 +1,4 @@
-import { Mic, Maximize2, Minimize2 } from "lucide-react";
+import { Mic, Maximize2, Minimize2, Square } from "lucide-react";
 import type { CanvasState, KnowledgeGraph } from "@/lib/api";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -9,12 +9,14 @@ export function CanvasStage({
   companionName,
   token,
   isBusy,
+  isSpeaking,
   isRecording,
   micRingPx,
   statusText,
   focusMode,
   onToggleFocus,
   onToggleMic,
+  onStopSpeech,
   onSendPrompt,
 }: {
   canvas: CanvasState;
@@ -22,12 +24,14 @@ export function CanvasStage({
   companionName: string;
   token: string;
   isBusy: boolean;
+  isSpeaking: boolean;
   isRecording: boolean;
   micRingPx: number;
   statusText: string;
   focusMode: boolean;
   onToggleFocus: (next: boolean) => void;
   onToggleMic: () => void;
+  onStopSpeech: () => void;
   onSendPrompt: (prompt: string, streamId?: string) => void;
 }) {
   const isEmpty = !canvas || canvas.kind === "empty";
@@ -127,6 +131,17 @@ export function CanvasStage({
           >
             <Mic className="h-4 w-4" />
           </button>
+          {isSpeaking && (
+            <button
+              type="button"
+              onClick={onStopSpeech}
+              title="Stop speaking"
+              aria-label="Stop speaking"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--coral)] text-white hover:opacity-90 cursor-pointer"
+            >
+              <Square className="h-3 w-3 fill-current" />
+            </button>
+          )}
           <span className="max-w-[160px] truncate text-xs font-medium text-[var(--muted)]">{statusText}</span>
           <button
             type="button"
