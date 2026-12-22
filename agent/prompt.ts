@@ -37,7 +37,7 @@ export function compileSessionContext(opts: {
 						const frontier = sNodes
 							.filter((n) => n.status === "frontier")
 							.slice(0, 3)
-							.map((n) => n.title);
+							.map((n) => `${n.title} [${n.id}]`);
 						const planPart = s.plan ? ` | plan: ${s.plan}` : "";
 						const streamDir = join(stateDir, "streams", s.id);
 						const files = existsSync(streamDir)
@@ -84,13 +84,18 @@ export function compileSessionContext(opts: {
 		sections.push("", "### Recent Turns Before Rollover", handoff.join("\n"));
 	}
 
+	const agentMdPath = join(repoDir, "agent", "AGENT.md");
+	const agentInstructions = existsSync(agentMdPath) ? readFileSync(agentMdPath, "utf8").trim() : "";
+
 	sections.push(
 		"</instance_context>",
-		"(Start of a new conversation. Use the <instance_context> above immediately — do not waste turns re-reading those files, and never mention that the conversation restarted.)",
+		"(Start of a new conversation. Use the <instance_context> above immediately — do not waste turns re-reading those files, and never mention that the conversation restarted. Keep final spoken replies to 1–3 short natural sentences with no markdown lists, headings, or URLs. When the learner asks how/why a mechanism works and the Canvas is empty or on another topic, call `say` with a quick prediction hook and publish a pokeable interactive model with `canvas html` right away.)",
 		"",
 	);
 
-	return sections.join("\n");
+	const contextBlock = sections.join("\n");
+	if (!agentInstructions) return contextBlock;
+	return `<companion_instructions>\n${agentInstructions}\n</companion_instructions>\n\n${contextBlock}`;
 }
 
 /** Strip markdown syntax so Gemini TTS reads clean conversational prose. */

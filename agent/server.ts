@@ -314,14 +314,36 @@ function buildNewSessionNote(): string {
 	});
 }
 
-function listProjects(): { slug: string; url: string; updated_at: string }[] {
+function extractHtmlTitle(filePath: string): string {
+	if (!existsSync(filePath)) return "";
+	try {
+		const head = readFileSync(filePath, "utf8").slice(0, 4096);
+		const m = head.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+		if (!m) return "";
+		return m[1]
+			.replace(/&amp;/g, "&")
+			.replace(/&lt;/g, "<")
+			.replace(/&gt;/g, ">")
+			.replace(/&quot;/g, '"')
+			.replace(/&#39;/g, "'")
+			.replace(/&mdash;/g, "—")
+			.replace(/&ndash;/g, "–")
+			.replace(/\s+/g, " ")
+			.trim();
+	} catch {
+		return "";
+	}
+}
+
+function listProjects(): { slug: string; title: string; url: string; updated_at: string }[] {
 	if (!existsSync(PUBLIC_DIR)) return [];
 	const entries = readdirSync(PUBLIC_DIR, { withFileTypes: true });
-	const out: { slug: string; url: string; updated_at: string }[] = [];
+	const out: { slug: string; title: string; url: string; updated_at: string }[] = [];
 	for (const e of entries) {
 		if (!e.isDirectory() || e.name.startsWith(".")) continue;
 		const st = statSync(join(PUBLIC_DIR, e.name));
-		out.push({ slug: e.name, url: `${SHARE_URL}/${e.name}/`, updated_at: st.mtime.toISOString() });
+		const title = extractHtmlTitle(join(PUBLIC_DIR, e.name, "index.html")) || e.name;
+		out.push({ slug: e.name, title, url: `${SHARE_URL}/${e.name}/`, updated_at: st.mtime.toISOString() });
 	}
 	return out.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
@@ -1363,7 +1385,12 @@ Bun.serve({
 	fetch(req) {
 		if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
 		const url = new URL(req.url);
-		const decoded = decodeURIComponent(url.pathname);
+		let decoded: string;
+		try {
+			decoded = decodeURIComponent(url.pathname);
+		} catch {
+			return new Response("Bad Request", { status: 400 });
+		}
 
 		if (decoded === "/" || decoded === "") {
 			return new Response(`${CONFIG.companion.name} Share — open a project link.`, {

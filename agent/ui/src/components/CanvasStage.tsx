@@ -1,4 +1,5 @@
-import { Mic, Maximize2, Minimize2, Square } from "lucide-react";
+import { useState } from "react";
+import { Mic, Maximize2, Minimize2, RefreshCw, Square } from "lucide-react";
 import type { CanvasState, KnowledgeGraph } from "@/lib/api";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -34,25 +35,44 @@ export function CanvasStage({
   onStopSpeech: () => void;
   onSendPrompt: (prompt: string, streamId?: string) => void;
 }) {
+  const [chipPage, setChipPage] = useState(0);
   const isEmpty = !canvas || canvas.kind === "empty";
 
-  const sprouts: Array<{ title: string; stream_id?: string }> = [];
-  for (const st of graph?.streams || []) {
-    if (st.status === "resting") continue;
-    for (const n of graph?.nodes || []) {
-      if (n.stream_id === st.id && n.status === "frontier" && n.title) {
-        sprouts.push({ title: n.title, stream_id: st.id });
-      }
+  const activeStreams = [...(graph?.streams || [])]
+    .filter((st) => (st.status ?? "active") === "active")
+    .sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
+
+  const buckets = activeStreams.map((st) =>
+    (graph?.nodes || [])
+      .filter((n) => n.stream_id === st.id && n.status === "frontier" && n.title)
+      .sort((a, b) => (b.updated_at || b.created_at || "").localeCompare(a.updated_at || a.created_at || ""))
+      .map((n) => ({
+        title: n.title,
+        stream_id: st.id,
+        emoji: st.emoji || "",
+        isFrontier: true,
+      })),
+  );
+
+  const sprouts: Array<{ title: string; stream_id?: string; emoji?: string; isFrontier?: boolean }> = [];
+  const maxLen = buckets.reduce((acc, b) => Math.max(acc, b.length), 0);
+  for (let i = 0; i < maxLen; i++) {
+    for (const b of buckets) {
+      if (b[i]) sprouts.push(b[i]);
     }
   }
+
+  const fallbackChips: Array<{ title: string; stream_id?: string; emoji?: string; isFrontier?: boolean }> = [
+    { title: "Why do planets orbit instead of falling?", emoji: "🚀" },
+    { title: "Let's build an orbit dodger game", emoji: "🎮" },
+    { title: "How do musical chords work?", emoji: "🎹" },
+  ];
+
+  const startIdx = sprouts.length > 0 ? chipPage % sprouts.length : 0;
   const starterChips =
     sprouts.length > 0
-      ? sprouts.slice(0, 3)
-      : [
-          { title: "Why do planets orbit instead of falling?" },
-          { title: "Let's build an orbit dodger game" },
-          { title: "How do musical chords work?" },
-        ];
+      ? Array.from({ length: Math.min(3, sprouts.length) }, (_, idx) => sprouts[(startIdx + idx) % sprouts.length])
+      : fallbackChips;
 
   const withToken = (url: string) =>
     url + (url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token);
@@ -82,15 +102,31 @@ export function CanvasStage({
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {starterChips.map((chip) => (
               <button
-                key={chip.title}
+                key={`${chip.stream_id || "default"}-${chip.title}`}
                 type="button"
-                onClick={() => onSendPrompt(chip.title, chip.stream_id)}
+                onClick={() =>
+                  onSendPrompt(
+                    chip.isFrontier ? `Let's explore "${chip.title}"!` : chip.title,
+                    chip.stream_id,
+                  )
+                }
                 className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
               >
+                {chip.emoji ? `${chip.emoji} ` : ""}
                 {chip.title}
               </button>
             ))}
           </div>
+          {sprouts.length > 3 && (
+            <button
+              type="button"
+              onClick={() => setChipPage((p) => (p + 3) % sprouts.length)}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            >
+              <RefreshCw className="h-3 w-3" />
+              More ideas
+            </button>
+          )}
         </div>
       ) : canvas.kind === "image" && canvas.url ? (
         <img

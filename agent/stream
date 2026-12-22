@@ -1,31 +1,56 @@
 #!/usr/bin/env bash
 # stream — manage Kūkai's Learning Streams & Living Knowledge Graph mid-turn.
-#   stream add <id> "<Title>" [emoji] [--plan "<tailored approach & entry hook>"]
-#   stream plan <id> "<updated living plan>"
-#   stream rest <id>
-#   stream wake <id>
-#   stream light <node_id> --stream <stream_id> --title "<Title>" [--kind topic|artifact] [--url <url>] [--summary "..."]
-#   stream sprout <node_id> --from <parent_id> --stream <stream_id> --title "<Question/Idea>" [--bridge-from <other_node_id>] [--summary "..."]
 set -euo pipefail
 
-API_URL="${KUKAI_API_URL:-http://127.0.0.1:8787}"
-TOKEN="${KUKAI_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kūkai turn)}"
+usage() {
+	cat <<'EOF'
+Usage:
+  stream add <stream_id> "<Title>" [emoji] [--plan "<tailored approach & entry hook>"]
+  stream plan <stream_id> "<updated living plan>"
+  stream rest <stream_id>
+  stream wake <stream_id>
+  stream light <node_id> --stream <stream_id> --title "<Title>" [--kind topic|artifact] [--url <url>] [--summary "..."]
+  stream sprout <node_id> --stream <stream_id> --title "<Question/Idea>" [--from <parent_id>] [--bridge-from <other_node_id>] [--summary "..."]
+EOF
+}
+
+if [ $# -eq 0 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ] || [ "$1" = "help" ]; then
+	usage
+	exit 0
+fi
+
+cmd="$1"
+shift || true
 
 post_graph() {
-	curl -sS --fail-with-body -X POST "$API_URL/internal/graph" \
+	local api_url="${KUKAI_API_URL:-http://127.0.0.1:8787}"
+	local token="${KUKAI_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a Kūkai turn)}"
+	curl -sS --fail-with-body -X POST "$api_url/internal/graph" \
 		-H "content-type: application/json" \
-		-H "x-kukai-internal-token: $TOKEN" \
+		-H "x-kukai-internal-token: $token" \
 		-d "$1" >/dev/null
 }
 
-cmd="${1:-}"
-shift || true
+require_id() {
+	local val="${1:-}"
+	if [ -z "$val" ] || [[ "$val" == -* ]]; then
+		echo "error: invalid or missing id: '$val'" >&2
+		usage >&2
+		exit 1
+	fi
+}
 
 case "$cmd" in
 	add)
-		id="${1:?usage: stream add <id> \"<Title>\" [emoji] [--plan \"...\"]}"
-		title="${2:?usage: stream add <id> \"<Title>\" [emoji] [--plan \"...\"]}"
+		if [ $# -lt 2 ]; then
+			echo "error: stream add requires <stream_id> and \"<Title>\"" >&2
+			usage >&2
+			exit 1
+		fi
+		id="$1"
+		title="$2"
 		shift 2
+		require_id "$id"
 		emoji="✨"
 		plan=""
 		if [ $# -gt 0 ] && [[ "$1" != --* ]]; then
@@ -34,8 +59,12 @@ case "$cmd" in
 		fi
 		while [ $# -gt 0 ]; do
 			case "$1" in
-				--plan) plan="${2:-}"; shift 2 ;;
-				*) shift ;;
+				--plan) plan="${2:?error: --plan requires a value}"; shift 2 ;;
+				*)
+					echo "error: unknown argument '$1' for stream add" >&2
+					usage >&2
+					exit 1
+					;;
 			esac
 		done
 		payload=$(jq -cn --arg id "$id" --arg title "$title" --arg emoji "$emoji" --arg plan "$plan" \
@@ -44,42 +73,75 @@ case "$cmd" in
 		echo "stream saved: $id ($title)"
 		;;
 	plan)
-		id="${1:?usage: stream plan <stream_id> \"<living plan>\"}"
-		plan="${2:?usage: stream plan <stream_id> \"<living plan>\"}"
+		if [ $# -ne 2 ]; then
+			echo "error: stream plan requires <stream_id> and \"<living plan>\"" >&2
+			usage >&2
+			exit 1
+		fi
+		id="$1"
+		plan="$2"
+		require_id "$id"
 		payload=$(jq -cn --arg id "$id" --arg plan "$plan" '{action:"stream", id:$id, title:"", plan:$plan}')
 		post_graph "$payload"
 		echo "stream plan updated: $id"
 		;;
 	rest)
-		id="${1:?usage: stream rest <stream_id>}"
+		if [ $# -ne 1 ]; then
+			echo "error: stream rest requires <stream_id>" >&2
+			usage >&2
+			exit 1
+		fi
+		id="$1"
+		require_id "$id"
 		payload=$(jq -cn --arg id "$id" '{action:"status", id:$id, status:"resting"}')
 		post_graph "$payload"
 		echo "stream resting: $id"
 		;;
 	wake)
-		id="${1:?usage: stream wake <stream_id>}"
+		if [ $# -ne 1 ]; then
+			echo "error: stream wake requires <stream_id>" >&2
+			usage >&2
+			exit 1
+		fi
+		id="$1"
+		require_id "$id"
 		payload=$(jq -cn --arg id "$id" '{action:"status", id:$id, status:"active"}')
 		post_graph "$payload"
 		echo "stream active: $id"
 		;;
 	light)
-		id="${1:?usage: stream light <node_id> --stream <stream_id> --title \"<Title>\" [--kind topic|artifact] [--url <url>] [--summary \"...\"]}"
-		shift || true
-		stream_id="general"
-		title="$id"
+		if [ $# -lt 1 ]; then
+			echo "error: stream light requires <node_id>" >&2
+			usage >&2
+			exit 1
+		fi
+		id="$1"
+		shift
+		require_id "$id"
+		stream_id=""
+		title=""
 		kind="topic"
 		artifact_url=""
 		summary=""
 		while [ $# -gt 0 ]; do
 			case "$1" in
-				--stream) stream_id="${2:-general}"; shift 2 ;;
-				--title) title="${2:-$id}"; shift 2 ;;
-				--kind) kind="${2:-topic}"; shift 2 ;;
-				--url) artifact_url="${2:-}"; shift 2 ;;
-				--summary) summary="${2:-}"; shift 2 ;;
-				*) shift ;;
+				--stream) stream_id="${2:?error: --stream requires a value}"; shift 2 ;;
+				--title) title="${2:?error: --title requires a value}"; shift 2 ;;
+				--kind) kind="${2:?error: --kind requires a value}"; shift 2 ;;
+				--url) artifact_url="${2:?error: --url requires a value}"; shift 2 ;;
+				--summary) summary="${2:?error: --summary requires a value}"; shift 2 ;;
+				*)
+					echo "error: unknown argument '$1' for stream light" >&2
+					usage >&2
+					exit 1
+					;;
 			esac
 		done
+		if [ -z "$stream_id" ] || [ -z "$title" ]; then
+			echo "error: stream light requires --stream <stream_id> and --title \"<Title>\"" >&2
+			usage >&2
+			exit 1
+		fi
 		payload=$(jq -cn --arg id "$id" --arg stream_id "$stream_id" --arg title "$title" \
 			--arg kind "$kind" --arg artifact_url "$artifact_url" --arg summary "$summary" \
 			'{action:"light", id:$id, stream_id:$stream_id, title:$title, kind:$kind}
@@ -89,23 +151,38 @@ case "$cmd" in
 		echo "node lit: $id in $stream_id"
 		;;
 	sprout)
-		id="${1:?usage: stream sprout <node_id> --from <parent_id> --stream <stream_id> --title \"<Title>\" [--bridge-from <other_node_id>]}"
-		shift || true
-		stream_id="general"
-		title="$id"
+		if [ $# -lt 1 ]; then
+			echo "error: stream sprout requires <node_id>" >&2
+			usage >&2
+			exit 1
+		fi
+		id="$1"
+		shift
+		require_id "$id"
+		stream_id=""
+		title=""
 		from_id=""
 		bridge_from_id=""
 		summary=""
 		while [ $# -gt 0 ]; do
 			case "$1" in
-				--stream) stream_id="${2:-general}"; shift 2 ;;
-				--title) title="${2:-$id}"; shift 2 ;;
-				--from) from_id="${2:-}"; shift 2 ;;
-				--bridge-from) bridge_from_id="${2:-}"; shift 2 ;;
-				--summary) summary="${2:-}"; shift 2 ;;
-				*) shift ;;
+				--stream) stream_id="${2:?error: --stream requires a value}"; shift 2 ;;
+				--title) title="${2:?error: --title requires a value}"; shift 2 ;;
+				--from) from_id="${2:?error: --from requires a value}"; shift 2 ;;
+				--bridge-from) bridge_from_id="${2:?error: --bridge-from requires a value}"; shift 2 ;;
+				--summary) summary="${2:?error: --summary requires a value}"; shift 2 ;;
+				*)
+					echo "error: unknown argument '$1' for stream sprout" >&2
+					usage >&2
+					exit 1
+					;;
 			esac
 		done
+		if [ -z "$stream_id" ] || [ -z "$title" ]; then
+			echo "error: stream sprout requires --stream <stream_id> and --title \"<Question/Idea>\"" >&2
+			usage >&2
+			exit 1
+		fi
 		payload=$(jq -cn --arg id "$id" --arg stream_id "$stream_id" --arg title "$title" \
 			--arg from_id "$from_id" --arg bridge_from_id "$bridge_from_id" --arg summary "$summary" \
 			'{action:"sprout", id:$id, stream_id:$stream_id, title:$title}
@@ -116,7 +193,8 @@ case "$cmd" in
 		echo "frontier sprout added: $id in $stream_id"
 		;;
 	*)
-		echo "usage: stream add|plan|light|sprout ..." >&2
+		echo "error: unknown subcommand '$cmd'" >&2
+		usage >&2
 		exit 1
 		;;
 esac

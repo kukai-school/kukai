@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Archive, BookOpen, Check, Copy, Cpu, RotateCcw, Shield, Sparkles, Trash2, Volume2 } from "lucide-react";
 import { apiFetch, type GuideStateResponse, type KnowledgeGraph } from "@/lib/api";
+import { Logo } from "@/components/Logo";
 import { Button, Input, Select, Textarea } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
@@ -144,6 +145,15 @@ export function SettingsPage({
       {/* Top Bar */}
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-3 sm:px-5">
         <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            title="Back to Studio"
+            aria-label="Back to Studio"
+            className="flex items-center gap-2 shrink-0 rounded-lg p-1 -ml-1 hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+          >
+            <Logo size={24} />
+          </button>
           <Button size="sm" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" />
             <span>Back to Studio</span>

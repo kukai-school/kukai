@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, Moon, MoreHorizontal, Settings, Square, Sun, Volume2, VolumeX } from "lucide-react";
+import { Check, Copy, ExternalLink, Moon, MoreHorizontal, Plus, Settings, Square, Sun, Volume2, VolumeX } from "lucide-react";
 import {
   ApiError,
   apiFetch,
@@ -525,6 +525,22 @@ export function App() {
     [token, role, isSolo, senderId],
   );
 
+  const startFreshSession = useCallback(async () => {
+    stopSpeech();
+    setCanvas({ kind: "empty", title: "" });
+    latestCanvasStateRef.current = null;
+    setFocusMode(false);
+    setActiveTab("canvas");
+    setMessages([]);
+    setContextTokens(0);
+    streamingIdRef.current = null;
+    await apiFetch("/api/canvas", token, {
+      method: "POST",
+      body: JSON.stringify({ kind: "empty" }),
+    }).catch(() => {});
+    await apiFetch("/api/session/reset", token, { method: "POST" }).catch(() => {});
+  }, [token, stopSpeech]);
+
   const openNodeFromAtlas = useCallback(
     async (node: KnowledgeNode) => {
       stopSpeech();
@@ -717,10 +733,19 @@ export function App() {
       {/* Header */}
       <header className="flex h-[54px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-2.5 sm:px-3.5 min-w-0">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-          <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setFocusMode(false);
+              setActiveTab("atlas");
+            }}
+            title="Home — Curiosity Atlas"
+            aria-label="Go to Curiosity Atlas"
+            className="flex items-center gap-2 shrink-0 rounded-lg px-1 py-0.5 -ml-1 hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+          >
             <Logo size={28} />
             <span className="text-[15px] sm:text-[16px] font-bold tracking-tight">{companionName}</span>
-          </div>
+          </button>
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium whitespace-nowrap max-w-[140px] sm:max-w-[240px] truncate transition-colors",
@@ -763,6 +788,15 @@ export function App() {
               <span className="hidden sm:inline">Stop</span>
             </Button>
           )}
+          <Button
+            size="sm"
+            onClick={() => void startFreshSession()}
+            title="Start a fresh session (clears chat & Canvas)"
+            aria-label="New session"
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">New</span>
+          </Button>
           <Button
             size="sm"
             onClick={() => {
@@ -813,7 +847,7 @@ export function App() {
                   setContextTokens(0);
                 }}
               >
-                New chat
+                Reset chat (keep Canvas)
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setNeedsAuth(true)}>Switch token</DropdownMenuItem>
             </DropdownMenuContent>

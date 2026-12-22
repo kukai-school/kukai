@@ -15,7 +15,7 @@ import {
 	readPhilosophy,
 	writeLearnerProfile,
 } from "./philosophy.ts";
-import { stripMarkdownForSpeech } from "./prompt.ts";
+import { compileSessionContext, stripMarkdownForSpeech } from "./prompt.ts";
 import { normalizeEffort } from "./runner.ts";
 
 const REPO = resolve(import.meta.dir, "..");
@@ -396,5 +396,47 @@ describe("media CLI", () => {
 			expect(res.code).not.toBe(0);
 			expect(res.stderr).toContain("Refused private/local host");
 		}
+	});
+});
+
+describe("prompt & stream CLI safeguards", () => {
+	test("compileSessionContext inlines AGENT.md and includes frontier node IDs", () => {
+		const dir = makeTempDir();
+		const gs = new GraphStore(dir);
+		gs.upsertStream({ id: "physics", title: "Physics", emoji: "🚀" });
+		gs.sproutNode({ id: "egg-boom", stream_id: "physics", from_id: "", title: "Why do eggs pop?" });
+		const cfg = loadConfig(dir);
+		const ctx = compileSessionContext({
+			stateDir: dir,
+			repoDir: REPO,
+			config: cfg,
+			graph: gs.get(),
+			handoff: [],
+		});
+		expect(ctx).toContain("<companion_instructions>");
+		expect(ctx).toContain("canvas html");
+		expect(ctx).toContain("Why do eggs pop? [egg-boom]");
+		expect(ctx).toContain("Keep final spoken replies to 1–3 short natural sentences");
+	});
+
+	test("stream CLI prints flag usage on --help and rejects positional misuse", () => {
+		const help = Bun.spawnSync(["bash", join(REPO, "agent", "stream"), "--help"], {
+			stdout: "pipe",
+			stderr: "pipe",
+		});
+		expect(help.exitCode).toBe(0);
+		expect(help.stdout.toString()).toContain("--stream");
+		expect(help.stdout.toString()).toContain("--title");
+
+		const bad = Bun.spawnSync(
+			["bash", join(REPO, "agent", "stream"), "light", "game-design", "moto-powers", "Moto Powers"],
+			{
+				env: { ...process.env, KUKAI_INTERNAL_TOKEN: "dummy-token" },
+				stdout: "pipe",
+				stderr: "pipe",
+			},
+		);
+		expect(bad.exitCode).not.toBe(0);
+		expect(bad.stderr.toString()).toContain("unknown argument");
 	});
 });

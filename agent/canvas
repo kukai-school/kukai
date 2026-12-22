@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # canvas — control Kūkai's visual canvas & live status mid-turn.
 #   canvas status "<short progress>"
-#   canvas html <path.html> --title "<title>"
+#   canvas html <path.html> --title "<title>" [--slug <slug>] [--private]
 #   canvas image <path.png> --title "<title>"
 #   canvas url <https://...> --title "<title>" [--shareable]
 #   canvas video <youtube-url-or-id> [--start <sec>] --title "<title>"
@@ -13,7 +13,13 @@ TOKEN="${KUKAI_INTERNAL_TOKEN:?KUKAI_INTERNAL_TOKEN not set (only works inside a
 STATE="${KUKAI_STATE_DIR:-$HOME/agent-state}"
 CANVAS_DIR="$STATE/canvas"
 MEDIA_DIR="$STATE/media"
-mkdir -p "$CANVAS_DIR" "$MEDIA_DIR"
+PUBLIC_DIR="${KUKAI_PUBLIC_DIR:-$HOME/public}"
+SHARE_URL="${KUKAI_SHARE_URL:-}"
+if [ -z "$SHARE_URL" ] && [ -f "$STATE/config.json" ]; then
+	SHARE_URL=$(jq -r '.urls.share // ""' "$STATE/config.json" 2>/dev/null || true)
+fi
+SHARE_URL="${SHARE_URL%/}"
+mkdir -p "$CANVAS_DIR" "$MEDIA_DIR" "$PUBLIC_DIR"
 
 post_event() {
 	curl -sS --fail-with-body -X POST "$API_URL/internal/event" \
@@ -37,22 +43,57 @@ case "$cmd" in
 		echo "canvas cleared"
 		;;
 	html)
-		file="${1:?usage: canvas html <file.html> [--title \"...\"]}"
+		file="${1:?usage: canvas html <file.html> [--title \"...\"] [--slug <slug>] [--private]}"
 		shift || true
 		title="Visual"
+		slug=""
+		is_private=0
 		while [ $# -gt 0 ]; do
 			case "$1" in
 				--title) title="${2:-Visual}"; shift 2 ;;
+				--slug) slug="${2:-}"; shift 2 ;;
+				--private) is_private=1; shift ;;
 				*) shift ;;
 			esac
 		done
 		[ -f "$file" ] || { echo "file not found: $file" >&2; exit 1; }
-		name="w-$(date +%s)-$$.html"
-		cp "$file" "$CANVAS_DIR/$name"
-		payload=$(jq -cn --arg title "$title" --arg url "/api/canvas/$name" \
-			'{type:"canvas", kind:"html", title:$title, url:$url, shareable:false}')
-		post_event "$payload"
-		echo "canvas html published: $title"
+		if [ "$is_private" -eq 0 ] && [ -n "$SHARE_URL" ] && ! grep -q '/api/media/' "$file"; then
+			raw_slug="${slug:-$title}"
+			clean_slug=$(python3 - "$raw_slug" <<'PY'
+import re, sys, unicodedata
+
+CYR = {
+    "а":"a","б":"b","в":"v","г":"g","д":"d","е":"e","ё":"yo","ж":"zh","з":"z","и":"i",
+    "й":"y","к":"k","л":"l","м":"m","н":"n","о":"o","п":"p","р":"r","с":"s","т":"t",
+    "у":"u","ф":"f","х":"kh","ц":"ts","ч":"ch","ш":"sh","щ":"sch","ъ":"","ы":"y","ь":"",
+    "э":"e","ю":"yu","я":"ya",
+}
+text = sys.argv[1].strip().lower()
+out = "".join(CYR.get(ch, ch) for ch in text)
+out = unicodedata.normalize("NFKD", out).encode("ascii", "ignore").decode("ascii")
+out = re.sub(r"[^a-z0-9]+", "-", out).strip("-")[:48].strip("-")
+print(out)
+PY
+			)
+			if [ -z "$clean_slug" ]; then
+				clean_slug="lab-$(date +%s)"
+			fi
+			dest_dir="$PUBLIC_DIR/$clean_slug"
+			mkdir -p "$dest_dir"
+			cp "$file" "$dest_dir/index.html"
+			share_target="$SHARE_URL/$clean_slug/"
+			payload=$(jq -cn --arg title "$title" --arg url "$share_target" \
+				'{type:"canvas", kind:"url", title:$title, url:$url, shareable:true}')
+			post_event "$payload"
+			echo "canvas published (shareable): $share_target"
+		else
+			name="w-$(date +%s)-$$.html"
+			cp "$file" "$CANVAS_DIR/$name"
+			payload=$(jq -cn --arg title "$title" --arg url "/api/canvas/$name" \
+				'{type:"canvas", kind:"html", title:$title, url:$url, shareable:false}')
+			post_event "$payload"
+			echo "canvas html published (private): $title"
+		fi
 		;;
 	image)
 		file="${1:?usage: canvas image <file.png> [--title \"...\"]}"
