@@ -7,7 +7,7 @@
 // All instance-specific state (config, philosophy, nudge seeds, knowledge graph, memory, logs) lives in ~/agent-state/.
 
 import { type Subprocess } from "bun";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -720,6 +720,17 @@ const UI_DIST_DIR = join(REPO, "agent/dist");
 const UI_DIST_INDEX = join(UI_DIST_DIR, "index.html");
 const UI_HTML_PATH = join(REPO, "agent/ui.html");
 
+function computeUiVersion(): string {
+	const target = existsSync(UI_DIST_INDEX) ? UI_DIST_INDEX : existsSync(UI_HTML_PATH) ? UI_HTML_PATH : "";
+	if (!target) return "api";
+	try {
+		return createHash("sha256").update(readFileSync(target)).digest("hex").slice(0, 12);
+	} catch {
+		return "unknown";
+	}
+}
+const UI_VERSION = computeUiVersion();
+
 Bun.serve({
 	port: API_PORT,
 	idleTimeout: 255,
@@ -857,10 +868,20 @@ Bun.serve({
 		// Studio UI (built React app in agent/dist/, fallback to agent/ui.html)
 		if (url.pathname === "/" && req.method === "GET") {
 			if (existsSync(UI_DIST_INDEX)) {
-				return new Response(Bun.file(UI_DIST_INDEX), { headers: { "content-type": "text/html; charset=utf-8" } });
+				return new Response(Bun.file(UI_DIST_INDEX), {
+					headers: {
+						"content-type": "text/html; charset=utf-8",
+						"cache-control": "no-cache, no-store, must-revalidate",
+					},
+				});
 			}
 			if (existsSync(UI_HTML_PATH)) {
-				return new Response(Bun.file(UI_HTML_PATH), { headers: { "content-type": "text/html; charset=utf-8" } });
+				return new Response(Bun.file(UI_HTML_PATH), {
+					headers: {
+						"content-type": "text/html; charset=utf-8",
+						"cache-control": "no-cache, no-store, must-revalidate",
+					},
+				});
 			}
 			return new Response(`${CONFIG.companion.name} API`, { headers: { "content-type": "text/plain" } });
 		}
@@ -915,6 +936,7 @@ Bun.serve({
 						encoder.encode(
 							`data: ${JSON.stringify({
 								type: "hello",
+								ui_version: UI_VERSION,
 								busy,
 								canvas: currentCanvas,
 								projects: listProjects(),
@@ -954,6 +976,7 @@ Bun.serve({
 			return jsonRes(
 				{
 					role,
+					ui_version: UI_VERSION,
 					solo: isSoloInstance(CONFIG),
 					instance: {
 						companion: CONFIG.companion.name,

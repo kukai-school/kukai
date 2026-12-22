@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, Moon, MoreHorizontal, Plus, Settings, Square, Sun, Volume2, VolumeX } from "lucide-react";
+import { Check, Copy, ExternalLink, Moon, MoreHorizontal, Plus, RefreshCw, Settings, Square, Sun, Volume2, VolumeX, X } from "lucide-react";
 import {
   ApiError,
   apiFetch,
@@ -102,6 +102,17 @@ export function App() {
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [micRingPx, setMicRingPx] = useState(6);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+
+  const initialUiVersionRef = useRef<string | null>(null);
+  const canvasKindRef = useRef(canvas.kind);
+  canvasKindRef.current = canvas.kind;
+  const messagesLenRef = useRef(messages.length);
+  messagesLenRef.current = messages.length;
+  const isRecordingRef = useRef(isRecording);
+  isRecordingRef.current = isRecording;
+  const pageRef = useRef(page);
+  pageRef.current = page;
 
   const latestCanvasStateRef = useRef<Record<string, unknown> | string | null>(null);
   const activeTabRef = useRef<TabId>(activeTab);
@@ -302,6 +313,9 @@ export function App() {
         const state = await apiFetch<StudioStateResponse>("/api/state", token);
         if (cancelled) return;
         setNeedsAuth(false);
+        if (state.ui_version && !initialUiVersionRef.current) {
+          initialUiVersionRef.current = state.ui_version;
+        }
         setRole(state.role);
         setIsSolo(Boolean(state.solo));
 
@@ -358,6 +372,24 @@ export function App() {
         es.onmessage = (ev) => {
           const data = JSON.parse(ev.data);
           if (data.type === "hello") {
+            if (typeof data.ui_version === "string" && data.ui_version) {
+              if (!initialUiVersionRef.current) {
+                initialUiVersionRef.current = data.ui_version;
+              } else if (data.ui_version !== initialUiVersionRef.current) {
+                const isIdle =
+                  canvasKindRef.current === "empty" &&
+                  messagesLenRef.current === 0 &&
+                  !workingLabelRef.current &&
+                  !isRecordingRef.current &&
+                  !speakingNowRef.current &&
+                  pageRef.current === "studio";
+                if (isIdle) {
+                  window.location.reload();
+                  return;
+                }
+                setUpdateAvailable(true);
+              }
+            }
             if (data.busy) {
               setStatusText("Working...");
               setStatusTone("busy");
@@ -735,12 +767,9 @@ export function App() {
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <button
             type="button"
-            onClick={() => {
-              setFocusMode(false);
-              setActiveTab("atlas");
-            }}
-            title="Home — Curiosity Atlas"
-            aria-label="Go to Curiosity Atlas"
+            onClick={() => void startFreshSession()}
+            title="Home — Fresh session"
+            aria-label="Home — Fresh session"
             className="flex items-center gap-2 shrink-0 rounded-lg px-1 py-0.5 -ml-1 hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
           >
             <Logo size={28} />
@@ -849,6 +878,7 @@ export function App() {
               >
                 Reset chat (keep Canvas)
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => window.location.reload()}>Reload Studio</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setNeedsAuth(true)}>Switch token</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -1004,6 +1034,28 @@ export function App() {
           />
         )}
       </main>
+
+      {/* Calm Update Available Toast */}
+      {updateAvailable && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/95 px-3.5 py-2 text-xs text-[var(--text)] shadow-lg backdrop-blur"
+        >
+          <span className="font-medium whitespace-nowrap">Studio updated</span>
+          <Button size="sm" variant="primary" onClick={() => window.location.reload()} className="h-7 rounded-full px-2.5 text-xs">
+            <RefreshCw className="h-3 w-3" />
+            Reload
+          </Button>
+          <button
+            type="button"
+            onClick={() => setUpdateAvailable(false)}
+            aria-label="Dismiss update notice"
+            className="flex h-6 w-6 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Token Auth Modal */}
       {needsAuth && (

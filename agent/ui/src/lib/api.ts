@@ -60,6 +60,7 @@ export interface ChatMessage {
 
 export interface StudioStateResponse {
   role: Role;
+  ui_version?: string;
   solo?: boolean;
   instance?: {
     companion?: string;
